@@ -26,6 +26,7 @@ macOSの連係カメラで、iPhoneをMacのWebカメラとして使う使い方
 - 撮ったコマはブラウザの IndexedDB に保存します。途中でページを閉じても、開き直せば書き出せます。
 - 書き出しは WebCodecs で H.264 の MP4 にします。iPhoneやMacの写真アプリでもそのまま再生できます。
 - 書き出すときに、明るさのちらつきを抑える補正をかけられます。
+- 保存するときに保存先とファイル名を選べます（Chrome・Edge・Dia などの Chromium 系。前回のフォルダを覚えます）。Safari では通常のダウンロードになります。
 - 撮影中は Screen Wake Lock で画面のスリープを防ぎます。
 - カメラが切れたら、3秒ごとにつなぎ直しを試します。
 - 映像はどこにも送りません。
@@ -49,8 +50,12 @@ python3 -m http.server 8000
 | ファイル | 役割 |
 |---|---|
 | `index.html` | 画面 |
-| `css/style.css` | デザイン（Material 3 のトークン、ライト／ダーク対応） |
-| `js/app.js` | 画面の操作、カメラ、お知らせ |
+| `css/tokens.css` | デザインのトークン（Material 3 の色・文字・角丸・動き、ライト／ダーク対応） |
+| `css/controls.css` | 入力欄とボタン |
+| `css/style.css` | 画面の部品とレイアウト |
+| `js/app.js` | 画面の操作、カメラ |
+| `js/ui.js` | 表示の整形、お知らせ、確認ダイアログ |
+| `js/save.js` | 保存先を選んで保存（File System Access API） |
 | `js/recorder.js` | 撮影と、撮影間隔を2倍にしてコマを半分捨てる処理 |
 | `js/exporter.js` | MP4への書き出しとちらつき補正 |
 | `js/store.js` | IndexedDB への保存 |

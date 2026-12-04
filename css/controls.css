@@ -1,0 +1,236 @@
+/* 入力欄とボタン */
+
+/* ===== 入力 ===== */
+.field {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field-label {
+  padding: 0;
+  font: var(--type-label-large);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field-suffix {
+  font: var(--type-body-large);
+}
+
+.field-help {
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--md-outline);
+  border-radius: var(--corner-extra-small);
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  font: var(--type-body-large);
+  transition: border-color var(--motion-short) var(--ease-standard);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--md-on-surface);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -1px;
+  border-color: var(--md-primary);
+}
+
+.input:disabled {
+  color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+  border-color: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
+  background: transparent;
+}
+
+.input-number {
+  width: 7em;
+  font-variant-numeric: tabular-nums;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  font: var(--type-body-large);
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--md-primary);
+}
+
+/* ===== セグメントボタン（M3 segmented button） ===== */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--corner-full);
+  overflow: hidden;
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.segment + .segment {
+  border-left: 1px solid var(--md-outline);
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segment span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font: var(--type-label-large);
+  color: var(--md-on-surface);
+  cursor: pointer;
+  transition: background-color var(--motion-short) var(--ease-standard);
+}
+
+.segment span:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.segment input:checked + span {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* 選んでいることを色だけでなく印でも示す */
+.segment input:checked + span::before {
+  content: "✓";
+}
+
+.segment input:focus-visible + span {
+  outline: 3px solid var(--md-primary);
+  outline-offset: -3px;
+}
+
+.segment input:disabled + span {
+  cursor: not-allowed;
+  color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+  background: transparent;
+}
+
+.segment input:disabled:checked + span {
+  background: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
+}
+
+/* ===== ボタン ===== */
+.btn {
+  --btn-fg: var(--md-primary);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--corner-full);
+  background: transparent;
+  color: var(--btn-fg);
+  font: var(--type-label-large);
+  text-decoration: none;
+  cursor: pointer;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--btn-fg);
+  opacity: 0;
+  transition: opacity var(--motion-short) var(--ease-standard);
+  z-index: -1;
+}
+
+.btn:hover::before {
+  opacity: var(--state-hover);
+}
+
+.btn:focus-visible::before {
+  opacity: var(--state-focus);
+}
+
+.btn:active::before {
+  opacity: var(--state-pressed);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
+}
+
+.btn:disabled::before {
+  opacity: 0;
+}
+
+.btn-text {
+  padding: 0 var(--space-3);
+}
+
+.btn-text-danger {
+  --btn-fg: var(--md-error);
+}
+
+.btn-filled {
+  --btn-fg: var(--md-on-primary);
+  background: var(--md-primary);
+}
+
+.btn-tonal {
+  --btn-fg: var(--md-on-secondary-container);
+  background: var(--md-secondary-container);
+}
+
+.btn-danger {
+  --btn-fg: var(--md-on-error);
+  background: var(--md-error);
+}
+
+.btn-stop {
+  --btn-fg: var(--md-on-error-container);
+  background: var(--md-error-container);
+}
+
+.btn-filled:disabled,
+.btn-tonal:disabled,
+.btn-danger:disabled,
+.btn-stop:disabled {
+  background: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
+}

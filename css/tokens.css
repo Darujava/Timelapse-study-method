@@ -1,0 +1,134 @@
+/* ===== トークン（M3 color roles / type scale / shape / motion） ===== */
+:root {
+  color-scheme: light dark;
+
+  /* 色：ライト（seed: 青系、primary はトーン40） */
+  --md-primary: #415f91;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d6e3ff;
+  --md-on-primary-container: #001b3e;
+  --md-secondary-container: #dae2f9;
+  --md-on-secondary-container: #131c2b;
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #93000a;
+  --md-surface: #f9f9ff;
+  --md-on-surface: #191c20;
+  --md-on-surface-variant: #44474e;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f3f3fa;
+  --md-surface-container: #ededf4;
+  --md-surface-container-high: #e7e8ee;
+  --md-surface-container-highest: #e2e2e9;
+  --md-outline: #74777f;
+  --md-outline-variant: #c4c6d0;
+  --md-scrim: rgb(0 0 0 / 0.32);
+
+  /* 文字 */
+  --font-sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-numeric: ui-monospace, "SF Mono", Menlo, monospace;
+  --type-headline-small: 400 1.5rem/2rem var(--font-sans);
+  --type-title-large: 400 1.375rem/1.75rem var(--font-sans);
+  --type-title-medium: 500 1rem/1.5rem var(--font-sans);
+  --type-body-large: 400 1rem/1.7 var(--font-sans);
+  --type-body-medium: 400 0.875rem/1.7 var(--font-sans);
+  --type-label-large: 500 0.875rem/1.25rem var(--font-sans);
+  --type-label-medium: 500 0.75rem/1rem var(--font-sans);
+
+  /* 角丸 */
+  --corner-extra-small: 4px;
+  --corner-small: 8px;
+  --corner-medium: 12px;
+  --corner-large: 16px;
+  --corner-extra-large: 28px;
+  --corner-full: 9999px;
+
+  /* 余白（8px 単位） */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* 動き */
+  --motion-short: 150ms;
+  --motion-medium: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 状態レイヤー */
+  --state-hover: 0.08;
+  --state-focus: 0.12;
+  --state-pressed: 0.12;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-primary: #aac7ff;
+    --md-on-primary: #0a305f;
+    --md-primary-container: #284777;
+    --md-on-primary-container: #d6e3ff;
+    --md-secondary-container: #3e4759;
+    --md-on-secondary-container: #dae2f9;
+    --md-error: #ffb4ab;
+    --md-on-error: #690005;
+    --md-error-container: #93000a;
+    --md-on-error-container: #ffdad6;
+    --md-surface: #111318;
+    --md-on-surface: #e2e2e9;
+    --md-on-surface-variant: #c4c6d0;
+    --md-surface-container-lowest: #0c0e13;
+    --md-surface-container-low: #191c20;
+    --md-surface-container: #1d2024;
+    --md-surface-container-high: #282a2f;
+    --md-surface-container-highest: #33353a;
+    --md-outline: #8e9099;
+    --md-outline-variant: #44474e;
+  }
+}
+
+/* ===== 基本 ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font: var(--type-body-large);
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+

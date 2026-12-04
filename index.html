@@ -6,73 +6,136 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Webカメラでタイムラプスを撮影し、ブラウザだけでMP4に書き出すツール">
   <title>タイムラプス撮影</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/controls.css">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
   <header class="app-header">
-    <h1 class="app-title">タイムラプス撮影</h1>
-    <p class="app-subtitle">撮影時間が長くなるほど撮影間隔を自動で広げ、決めた長さの動画にまとめます。映像はこのブラウザの中だけで処理されます。</p>
+    <div class="app-header-inner">
+      <h1 class="app-title">タイムラプス撮影</h1>
+      <p class="app-subtitle">撮るほど撮影間隔が自動で広がり、決めた長さの動画にまとまります。映像はこのブラウザの中だけで処理します。</p>
+    </div>
   </header>
 
   <div id="banners" class="banners" aria-live="polite"></div>
 
   <main class="layout">
-    <section class="pane pane-preview" aria-labelledby="preview-heading">
-      <h2 id="preview-heading" class="visually-hidden">プレビュー</h2>
-      <div class="preview">
-        <video id="preview" class="preview-video" playsinline muted autoplay aria-label="カメラのプレビュー"></video>
-        <div id="preview-empty" class="preview-empty">
-          <p>カメラを選んで「カメラを使う」を押してください</p>
+    <!-- 主役：プレビューと撮影ボタン -->
+    <div class="pane pane-main">
+      <section class="stage" aria-label="撮影">
+        <div class="preview">
+          <video id="preview" class="preview-video" playsinline muted autoplay aria-label="カメラのプレビュー"></video>
+          <div id="preview-empty" class="preview-empty">
+            <p id="preview-empty-text">カメラを起動すると、ここに映像が出ます</p>
+            <button id="camera-start-button" type="button" class="btn btn-tonal">カメラを起動</button>
+          </div>
+          <div id="rec-chip" class="rec-chip" hidden>
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span>撮影中</span>
+            <span id="rec-elapsed" class="rec-time">0:00:00</span>
+          </div>
         </div>
-        <div id="rec-chip" class="rec-chip" hidden>
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span>撮影中</span>
-        </div>
-      </div>
 
-      <dl class="stats" aria-label="撮影の状況">
-        <div class="stat">
-          <dt>経過時間</dt>
-          <dd id="stat-elapsed">0:00:00</dd>
+        <div class="stage-bar">
+          <div class="length-meter">
+            <div class="length-meter-head">
+              <span class="length-meter-label">今止めたときの動画の長さ</span>
+              <span class="length-meter-value"><span id="meter-now">0</span> / <span id="meter-target">30</span>秒</span>
+            </div>
+            <progress id="length-progress" max="1" value="0" aria-label="設定した長さに対して、今止めたときの動画の長さ"></progress>
+          </div>
+          <button id="record-button" type="button" class="btn btn-filled btn-record" disabled>
+            <span class="btn-icon" aria-hidden="true"></span>
+            <span id="record-label">撮影を開始</span>
+          </button>
         </div>
-        <div class="stat">
-          <dt>保存したコマ</dt>
-          <dd id="stat-frames">0</dd>
-        </div>
-        <div class="stat">
-          <dt>撮影間隔</dt>
-          <dd id="stat-interval">—</dd>
-        </div>
-        <div class="stat">
-          <dt>今止めたときの長さ</dt>
-          <dd id="stat-output">0秒</dd>
-        </div>
-      </dl>
-    </section>
 
-    <section class="pane pane-controls" aria-label="操作">
-      <div class="card">
-        <h2 class="card-title">撮影</h2>
+        <dl class="stats" aria-label="撮影の状況">
+          <div class="stat">
+            <dt>経過時間</dt>
+            <dd id="stat-elapsed">0:00:00</dd>
+          </div>
+          <div class="stat">
+            <dt>撮影間隔</dt>
+            <dd id="stat-interval">0.5秒</dd>
+          </div>
+          <div class="stat">
+            <dt>次に間隔が広がるまで</dt>
+            <dd id="stat-next">—</dd>
+          </div>
+          <div class="stat">
+            <dt>保存したコマ</dt>
+            <dd id="stat-frames">0</dd>
+            <p id="stat-missed" class="stat-note" hidden></p>
+          </div>
+        </dl>
+      </section>
+
+      <!-- 撮影後：書き出しと保存 -->
+      <section id="export-card" class="card export" aria-labelledby="export-title" hidden>
+        <div class="export-head">
+          <h2 id="export-title" class="card-title">書き出し</h2>
+          <p id="export-summary" class="card-text"></p>
+        </div>
+
+        <div class="export-body">
+          <video id="result-video" class="result-video" controls playsinline hidden aria-label="完成した動画"></video>
+
+          <label class="check">
+            <input id="deflicker-check" type="checkbox" checked>
+            <span>明るさのちらつきを抑える</span>
+          </label>
+
+          <div id="export-progress-wrap" class="progress-wrap" hidden>
+            <progress id="export-progress" max="1" value="0" aria-label="書き出しの進み具合"></progress>
+            <span id="export-progress-text" class="progress-text">0%</span>
+          </div>
+
+          <div class="actions">
+            <button id="export-button" type="button" class="btn btn-filled">MP4に書き出す</button>
+            <button id="save-button" type="button" class="btn btn-filled" hidden>保存先を選んで保存</button>
+          </div>
+          <p id="save-help" class="field-help" hidden></p>
+        </div>
+
+        <div class="export-foot">
+          <button id="discard-button" type="button" class="btn btn-text btn-text-danger">撮影データを削除</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 設定 -->
+    <aside class="pane pane-side" aria-label="設定">
+      <section class="card" aria-labelledby="settings-title">
+        <div class="card-head">
+          <h2 id="settings-title" class="card-title">設定</h2>
+          <p id="settings-lock" class="card-badge" hidden>撮影中は変更できません</p>
+        </div>
 
         <div class="field">
           <label for="camera-select" class="field-label">カメラ</label>
-          <div class="field-row">
-            <select id="camera-select" class="input">
-              <option value="">カメラを読み込み中…</option>
-            </select>
-            <button id="camera-button" type="button" class="btn btn-tonal">カメラを使う</button>
-          </div>
+          <select id="camera-select" class="input">
+            <option value="">カメラを読み込み中…</option>
+          </select>
         </div>
 
-        <div class="field">
-          <label for="length-input" class="field-label">完成する動画の長さ</label>
-          <div class="field-row field-row-tight">
+        <fieldset class="field">
+          <legend class="field-label">完成する動画の長さ</legend>
+          <div class="segmented" role="radiogroup" aria-label="よく使う長さ">
+            <label class="segment"><input type="radio" name="length-preset" value="15"><span>15秒</span></label>
+            <label class="segment"><input type="radio" name="length-preset" value="30"><span>30秒</span></label>
+            <label class="segment"><input type="radio" name="length-preset" value="60"><span>60秒</span></label>
+            <label class="segment"><input type="radio" name="length-preset" value="custom"><span>その他</span></label>
+          </div>
+          <div id="length-custom" class="field-row" hidden>
+            <label for="length-input" class="visually-hidden">動画の長さ（秒）</label>
             <input id="length-input" class="input input-number" type="number" inputmode="numeric" min="5" max="120" step="1" value="30" aria-describedby="length-help">
             <span class="field-suffix">秒</span>
           </div>
-          <p id="length-help" class="field-help">5〜120秒。撮影が短いときは、動画もこれより短くなります。</p>
-        </div>
+          <p id="length-help" class="field-help">5〜120秒で選べます。撮影が短いときは、動画もこれより短くなります。</p>
+        </fieldset>
 
         <div class="field">
           <label for="quality-select" class="field-label">画質</label>
@@ -82,55 +145,28 @@
             <option value="3840">4K（重い）</option>
           </select>
         </div>
-
-        <div class="actions">
-          <button id="record-button" type="button" class="btn btn-filled btn-large" disabled>撮影を開始</button>
-        </div>
-      </div>
-
-      <div id="export-card" class="card" hidden>
-        <h2 class="card-title">書き出し</h2>
-        <p id="export-summary" class="card-text"></p>
-
-        <label class="check">
-          <input id="deflicker-check" type="checkbox" checked>
-          <span>明るさのちらつきを抑える</span>
-        </label>
-
-        <div id="export-progress-wrap" class="progress-wrap" hidden>
-          <progress id="export-progress" max="1" value="0" aria-label="書き出しの進み具合"></progress>
-          <span id="export-progress-text" class="progress-text">0%</span>
-        </div>
-
-        <video id="result-video" class="result-video" controls playsinline hidden aria-label="完成した動画"></video>
-
-        <div class="actions">
-          <button id="export-button" type="button" class="btn btn-filled">MP4に書き出す</button>
-          <a id="download-link" class="btn btn-filled" hidden download>保存する</a>
-          <button id="discard-button" type="button" class="btn btn-text">撮影データを削除</button>
-        </div>
-      </div>
+      </section>
 
       <details class="card tips">
         <summary class="tips-summary">iPhoneをMacのカメラにして撮るときのコツ</summary>
         <ul class="tips-list">
           <li>iPhoneは三脚などで固定し、充電しながら使ってください。</li>
           <li>Macのコントロールセンターの「ビデオエフェクト」で、センターフレームとポートレートをオフにしてください。オンのままだと画角が動きます。</li>
-          <li>撮影中はこのタブを表示したままにしてください。隠すと撮影が遅れることがあります。</li>
+          <li>撮影中はこのタブを表示したままにしてください。ほかのタブやアプリで隠すと、撮れないコマが出ることがあります。</li>
           <li>ノートのMacは蓋を開けたままにしてください。画面のスリープはこのページが防ぎます。</li>
           <li>カメラが切れても、つながり直せば撮影は続きます。撮ったコマはブラウザに保存されています。</li>
         </ul>
       </details>
-    </section>
+    </aside>
   </main>
 
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
     <form method="dialog">
-      <h2 id="confirm-title" class="dialog-title">撮影データを削除しますか？</h2>
-      <p id="confirm-text" class="dialog-text">保存したコマはすべて消え、元に戻せません。</p>
+      <h2 id="confirm-title" class="dialog-title"></h2>
+      <p id="confirm-text" class="dialog-text"></p>
       <div class="dialog-actions">
         <button value="cancel" class="btn btn-text">キャンセル</button>
-        <button value="ok" class="btn btn-filled btn-danger">削除する</button>
+        <button id="confirm-ok" value="ok" class="btn btn-filled"></button>
       </div>
     </form>
   </dialog>

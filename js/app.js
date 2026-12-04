@@ -39,12 +39,21 @@ const el = {
   lengthCustom: $('length-custom'),
   lengthInput: $('length-input'),
   qualitySelect: $('quality-select'),
+  qualityHelp: $('quality-help'),
+  aspectRadios: [...document.querySelectorAll('input[name="aspect"]')],
   canvas: $('work-canvas'),
 };
 
 const PRESETS = [15, 30, 60];
 const SETTINGS_KEY = 'timelapse-settings';
-const settings = { deviceId: '', length: 30, quality: '1920', deflicker: true, ...readSettings() };
+const QUALITIES = [
+  { longEdge: 1280, label: '軽い' },
+  { longEdge: 1920, label: '標準' },
+  { longEdge: 3840, label: '高画質' },
+];
+const ASPECTS = { '16:9': 9 / 16, '4:3': 3 / 4 };
+const settings = { deviceId: '', length: 30, quality: '1920', aspect: '16:9', deflicker: true, ...readSettings() };
+let cameraMax = null; // カメラが出せる最大の幅と高さ { width, height }（分からなければ null）
 // 動作確認用：?interval=ミリ秒 で最初の撮影間隔を変えられる
 const DEBUG_INTERVAL = Number(new URLSearchParams(location.search).get('interval')) || undefined;
 
@@ -105,7 +114,7 @@ function render() {
   // 設定は撮影中・書き出し中は変えられない
   const locked = recording || exporting;
   el.settingsLock.hidden = !recording;
-  for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, ...el.lengthPresets]) input.disabled = locked;
+  for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, ...el.lengthPresets, ...el.aspectRadios]) input.disabled = locked;
 
   // 今止めたときの長さ
   const targetSeconds = recording ? s.outputSeconds : settings.length;
@@ -141,6 +150,43 @@ function render() {
   }
 }
 
+// ===== 画質と縦横比 =====
+// 選んだ画質と縦横比で、このカメラが実際に出せる大きさ
+function sizeFor(longEdge) {
+  const ratio = ASPECTS[settings.aspect];
+  let width = longEdge;
+  if (cameraMax) width = Math.min(width, cameraMax.width, cameraMax.height / ratio);
+  width = Math.floor(width / 2) * 2;
+  return { width, height: Math.round((width * ratio) / 2) * 2 };
+}
+
+function renderQualityOptions() {
+  // 大きさが変わらない（カメラの上限に当たる）画質は出さない
+  const options = [];
+  for (const q of QUALITIES) {
+    const size = sizeFor(q.longEdge);
+    if (!options.length || size.width > options.at(-1).size.width) options.push({ ...q, size });
+  }
+  el.qualitySelect.replaceChildren(
+    ...options.map((q) => new Option(`${q.label}（${q.size.width}×${q.size.height}）`, String(q.longEdge))),
+  );
+  const wanted = Number(settings.quality);
+  const chosen = options.findLast((q) => q.longEdge <= wanted) ?? options[0];
+  el.qualitySelect.value = String(chosen.longEdge);
+
+  const hidden = QUALITIES.filter((q) => !options.some((o) => o.longEdge === q.longEdge));
+  const max = options.at(-1).size;
+  el.qualityHelp.hidden = hidden.length === 0;
+  el.qualityHelp.textContent = hidden.length
+    ? `このカメラは ${max.width}×${max.height} が最大のため、${hidden.map((q) => q.label).join('・')}は選べません。`
+    : '';
+}
+
+function fitPreviewToVideo() {
+  const { videoWidth, videoHeight } = el.video;
+  if (videoWidth && videoHeight) el.video.parentElement.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
+}
+
 // ===== カメラ =====
 async function listCameras() {
   const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
@@ -159,6 +205,7 @@ async function listCameras() {
 async function startCamera({ silent = false } = {}) {
   const deviceId = el.cameraSelect.value;
   const longEdge = Number(el.qualitySelect.value);
+  const ratio = ASPECTS[settings.aspect];
   stream?.getTracks().forEach((t) => t.stop());
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -166,7 +213,8 @@ async function startCamera({ silent = false } = {}) {
       video: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
         width: { ideal: longEdge },
-        height: { ideal: Math.round((longEdge * 9) / 16) },
+        height: { ideal: Math.round(longEdge * ratio) },
+        aspectRatio: { ideal: 1 / ratio },
       },
     });
   } catch (error) {
@@ -185,6 +233,11 @@ async function startCamera({ silent = false } = {}) {
   track.addEventListener('ended', onTrackEnded);
   recorder.setTrack(track);
   el.video.srcObject = stream;
+
+  // カメラが出せない画質は選べないようにする
+  const caps = track.getCapabilities?.();
+  cameraMax = caps?.width?.max && caps?.height?.max ? { width: caps.width.max, height: caps.height.max } : null;
+  renderQualityOptions();
   el.previewEmpty.hidden = true;
 
   // 許可をもらうとカメラ名が読めるようになるので、一覧を作り直す
@@ -392,6 +445,17 @@ el.cameraSelect.addEventListener('change', () => {
   saveSettings();
   startCamera();
 });
+for (const radio of el.aspectRadios) {
+  radio.addEventListener('change', () => {
+    settings.aspect = radio.value;
+    saveSettings();
+    renderQualityOptions();
+    if (stream) startCamera();
+  });
+}
+el.video.addEventListener('loadedmetadata', fitPreviewToVideo);
+el.video.addEventListener('resize', fitPreviewToVideo);
+
 el.qualitySelect.addEventListener('change', () => {
   settings.quality = el.qualitySelect.value;
   saveSettings();
@@ -449,7 +513,9 @@ async function cameraAlreadyAllowed() {
 async function init() {
   settings.length = clampLength(settings.length);
   applyLengthUI();
-  el.qualitySelect.value = settings.quality;
+  if (!ASPECTS[settings.aspect]) settings.aspect = '16:9';
+  for (const radio of el.aspectRadios) radio.checked = radio.value === settings.aspect;
+  renderQualityOptions();
   el.deflicker.checked = settings.deflicker;
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {

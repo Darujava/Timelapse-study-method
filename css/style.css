@@ -104,6 +104,7 @@
 .preview {
   position: relative;
   aspect-ratio: 16 / 9;
+  max-height: 72vh;
   border-radius: var(--corner-large);
   overflow: hidden;
   background: #000;

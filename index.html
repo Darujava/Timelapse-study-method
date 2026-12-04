@@ -137,13 +137,23 @@
           <p id="length-help" class="field-help">5〜120秒で選べます。撮影が短いときは、動画もこれより短くなります。</p>
         </fieldset>
 
+        <fieldset class="field">
+          <legend class="field-label">縦横比</legend>
+          <div class="segmented" role="radiogroup" aria-label="縦横比">
+            <label class="segment"><input type="radio" name="aspect" value="16:9"><span>16:9</span></label>
+            <label class="segment"><input type="radio" name="aspect" value="4:3"><span>4:3</span></label>
+          </div>
+          <p class="field-help">4:3 はカメラの映像を切り取らずに写すので、より広く写ります。</p>
+        </fieldset>
+
         <div class="field">
           <label for="quality-select" class="field-label">画質</label>
-          <select id="quality-select" class="input">
-            <option value="1280">720p（軽い）</option>
-            <option value="1920" selected>1080p（標準）</option>
-            <option value="3840">4K（重い）</option>
+          <select id="quality-select" class="input" aria-describedby="quality-help">
+            <option value="1280">軽い</option>
+            <option value="1920" selected>標準</option>
+            <option value="3840">高画質</option>
           </select>
+          <p id="quality-help" class="field-help" hidden></p>
         </div>
       </section>
 

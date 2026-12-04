@@ -59,6 +59,16 @@
   background: transparent;
 }
 
+.input-time {
+  width: 8em;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented-compact .segment span {
+  min-height: 40px;
+}
+
 .input-number {
   width: 7em;
   font-variant-numeric: tabular-nums;

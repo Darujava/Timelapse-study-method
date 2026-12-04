@@ -21,35 +21,60 @@
 
   <div id="banners" class="banners" aria-live="polite"></div>
 
-  <main class="layout">
-    <!-- 主役：プレビューと撮影ボタン -->
+  <main id="layout" class="layout" data-mode="record">
     <div class="pane pane-main">
-      <section class="stage" aria-label="撮影">
-        <div class="preview">
-          <video id="preview" class="preview-video" playsinline muted autoplay aria-label="カメラのプレビュー"></video>
-          <div id="preview-empty" class="preview-empty">
+      <section class="stage" aria-label="撮影と書き出し">
+        <div id="preview-frame" class="preview">
+          <!-- 撮影モード -->
+          <video id="preview" class="preview-video only-record" playsinline muted autoplay aria-label="カメラのプレビュー"></video>
+          <div id="preview-empty" class="preview-empty only-record">
             <p id="preview-empty-text">カメラを起動すると、ここに映像が出ます</p>
             <button id="camera-start-button" type="button" class="btn btn-tonal">カメラを起動</button>
           </div>
-          <div id="rec-chip" class="rec-chip" hidden>
+          <div id="rec-chip" class="chip chip-rec" hidden>
             <span class="rec-dot" aria-hidden="true"></span>
             <span>撮影中</span>
-            <span id="rec-elapsed" class="rec-time">0:00:00</span>
+            <span id="rec-elapsed" class="chip-time">0:00:00</span>
+          </div>
+
+          <!-- 書き出しモード -->
+          <img id="review-poster" class="preview-video only-review" alt="書き出しのイメージ（最後のコマ）">
+          <video id="result-video" class="preview-video only-review" controls playsinline hidden aria-label="完成した動画"></video>
+          <p id="review-chip" class="chip only-review">書き出しのイメージ</p>
+          <div id="export-progress-wrap" class="preview-progress" hidden>
+            <span>書き出し中</span>
+            <progress id="export-progress" max="1" value="0" aria-label="書き出しの進み具合"></progress>
+            <span id="export-progress-text" class="chip-time">0%</span>
           </div>
         </div>
 
-        <div class="stage-bar">
+        <!-- 撮影モードのバー -->
+        <div class="stage-bar only-record">
           <div class="length-meter">
             <div class="length-meter-head">
               <span class="length-meter-label">今止めたときの動画の長さ</span>
               <span class="length-meter-value"><span id="meter-now">0</span> / <span id="meter-target">30</span>秒</span>
             </div>
             <progress id="length-progress" max="1" value="0" aria-label="設定した長さに対して、今止めたときの動画の長さ"></progress>
+            <p id="auto-stop-note" class="meter-note" hidden></p>
           </div>
           <button id="record-button" type="button" class="btn btn-filled btn-record" disabled>
             <span class="btn-icon" aria-hidden="true"></span>
             <span id="record-label">撮影を開始</span>
           </button>
+        </div>
+
+        <!-- 書き出しモードのバー -->
+        <div class="stage-bar only-review">
+          <div class="review-summary">
+            <h2 class="review-title">撮影が終わりました</h2>
+            <p id="export-summary" class="review-text"></p>
+          </div>
+          <div class="review-actions">
+            <button id="new-button" type="button" class="btn btn-text">新しく撮影</button>
+            <button id="export-button" type="button" class="btn btn-filled btn-record">MP4に書き出す</button>
+            <button id="save-button" type="button" class="btn btn-filled btn-record" hidden>保存先を選んで保存</button>
+          </div>
         </div>
 
         <dl class="stats" aria-label="撮影の状況">
@@ -62,7 +87,7 @@
             <dd id="stat-interval">0.5秒</dd>
           </div>
           <div class="stat">
-            <dt>次に間隔が広がるまで</dt>
+            <dt id="stat-next-label">次に間隔が広がるまで</dt>
             <dd id="stat-next">—</dd>
           </div>
           <div class="stat">
@@ -72,49 +97,16 @@
           </div>
         </dl>
       </section>
-
-      <!-- 撮影後：書き出しと保存 -->
-      <section id="export-card" class="card export" aria-labelledby="export-title" hidden>
-        <div class="export-head">
-          <h2 id="export-title" class="card-title">書き出し</h2>
-          <p id="export-summary" class="card-text"></p>
-        </div>
-
-        <div class="export-body">
-          <video id="result-video" class="result-video" controls playsinline hidden aria-label="完成した動画"></video>
-
-          <label class="check">
-            <input id="deflicker-check" type="checkbox" checked>
-            <span>明るさのちらつきを抑える</span>
-          </label>
-
-          <div id="export-progress-wrap" class="progress-wrap" hidden>
-            <progress id="export-progress" max="1" value="0" aria-label="書き出しの進み具合"></progress>
-            <span id="export-progress-text" class="progress-text">0%</span>
-          </div>
-
-          <div class="actions">
-            <button id="export-button" type="button" class="btn btn-filled">MP4に書き出す</button>
-            <button id="save-button" type="button" class="btn btn-filled" hidden>保存先を選んで保存</button>
-          </div>
-          <p id="save-help" class="field-help" hidden></p>
-        </div>
-
-        <div class="export-foot">
-          <button id="discard-button" type="button" class="btn btn-text btn-text-danger">撮影データを削除</button>
-        </div>
-      </section>
     </div>
 
-    <!-- 設定 -->
     <aside class="pane pane-side" aria-label="設定">
       <section class="card" aria-labelledby="settings-title">
         <div class="card-head">
-          <h2 id="settings-title" class="card-title">設定</h2>
+          <h2 id="settings-title" class="card-title">撮影の設定</h2>
           <p id="settings-lock" class="card-badge" hidden>撮影中は変更できません</p>
         </div>
 
-        <div class="field">
+        <div class="field only-record">
           <label for="camera-select" class="field-label">カメラ</label>
           <select id="camera-select" class="input">
             <option value="">カメラを読み込み中…</option>
@@ -134,10 +126,11 @@
             <input id="length-input" class="input input-number" type="number" inputmode="numeric" min="5" max="120" step="1" value="30" aria-describedby="length-help">
             <span class="field-suffix">秒</span>
           </div>
-          <p id="length-help" class="field-help">5〜120秒で選べます。撮影が短いときは、動画もこれより短くなります。</p>
+          <p id="length-help" class="field-help">5〜120秒。撮影が短いときは、これより短くなります。</p>
         </fieldset>
 
-        <fieldset class="field">
+        <!-- 撮影モードだけの設定 -->
+        <fieldset class="field only-record">
           <legend class="field-label">縦横比</legend>
           <div class="segmented" role="radiogroup" aria-label="縦横比">
             <label class="segment"><input type="radio" name="aspect" value="16:9"><span>16:9</span></label>
@@ -146,7 +139,7 @@
           <p class="field-help">4:3 はカメラの映像を切り取らずに写すので、より広く写ります。</p>
         </fieldset>
 
-        <div class="field">
+        <div class="field only-record">
           <label for="quality-select" class="field-label">画質</label>
           <select id="quality-select" class="input" aria-describedby="quality-help">
             <option value="1280">軽い</option>
@@ -155,14 +148,68 @@
           </select>
           <p id="quality-help" class="field-help" hidden></p>
         </div>
+
+        <div class="field only-record">
+          <label for="auto-stop-select" class="field-label">自動で終了</label>
+          <div class="field-row">
+            <select id="auto-stop-select" class="input" aria-describedby="auto-stop-help">
+              <option value="">しない</option>
+              <option value="30">30分後</option>
+              <option value="60">1時間後</option>
+              <option value="90">1時間30分後</option>
+              <option value="120">2時間後</option>
+              <option value="180">3時間後</option>
+              <option value="240">4時間後</option>
+              <option value="at">時刻を指定</option>
+            </select>
+            <label for="auto-stop-time" class="visually-hidden">終了する時刻</label>
+            <input id="auto-stop-time" class="input input-time" type="time" value="23:00" hidden>
+          </div>
+          <p id="auto-stop-help" class="field-help">撮影を始めた時点から数えます。</p>
+        </div>
+
+        <!-- 書き出しモードだけの設定 -->
+        <label class="check only-review">
+          <input id="deflicker-check" type="checkbox" checked>
+          <span>明るさのちらつきを抑える</span>
+        </label>
+
+        <fieldset class="field only-review">
+          <legend class="field-label">映像に入れるもの</legend>
+          <label class="check">
+            <input id="clock-check" type="checkbox" checked>
+            <span>時刻と経過時間</span>
+          </label>
+          <div class="segmented segmented-compact" role="radiogroup" aria-label="時刻を入れる位置">
+            <label class="segment"><input type="radio" name="clock-position" value="top-left"><span>左上</span></label>
+            <label class="segment"><input type="radio" name="clock-position" value="top-right"><span>右上</span></label>
+            <label class="segment"><input type="radio" name="clock-position" value="bottom-left"><span>左下</span></label>
+            <label class="segment"><input type="radio" name="clock-position" value="bottom-right"><span>右下</span></label>
+          </div>
+          <label class="check">
+            <input id="intro-check" type="checkbox" checked>
+            <span>最初のカード（日付と開始時刻）</span>
+          </label>
+          <label for="intro-title" class="visually-hidden">最初のカードのタイトル</label>
+          <input id="intro-title" class="input" type="text" maxlength="30" placeholder="タイトル（例：数学の勉強）">
+          <label class="check">
+            <input id="outro-check" type="checkbox" checked>
+            <span>最後のカード（合計時間）</span>
+          </label>
+          <p class="field-help">カードは2秒ずつで、動画の長さに足されます。</p>
+        </fieldset>
+
+        <div class="card-foot only-review">
+          <button id="discard-button" type="button" class="btn btn-text btn-text-danger">撮影データを削除</button>
+        </div>
       </section>
 
-      <details class="card tips">
+      <details class="card tips only-record">
         <summary class="tips-summary">iPhoneをMacのカメラにして撮るときのコツ</summary>
         <ul class="tips-list">
           <li>iPhoneは三脚などで固定し、充電しながら使ってください。</li>
-          <li>Macのコントロールセンターの「ビデオエフェクト」で、センターフレームとポートレートをオフにしてください。オンのままだと画角が動きます。</li>
-          <li>撮影中はこのタブを表示したままにしてください。ほかのタブやアプリで隠すと、撮れないコマが出ることがあります。</li>
+          <li>Macのコントロールセンターの「ビデオエフェクト」で、センターフレーム・ポートレート・スタジオ照明をオフにしてください。オンのままだと画角や明るさが動きます。</li>
+          <li>撮影中はこのタブを表示したままにするのがいちばん確実です。</li>
           <li>ノートのMacは蓋を開けたままにしてください。画面のスリープはこのページが防ぎます。</li>
           <li>カメラが切れても、つながり直せば撮影は続きます。撮ったコマはブラウザに保存されています。</li>
         </ul>

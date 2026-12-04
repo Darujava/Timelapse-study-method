@@ -95,6 +95,12 @@
   min-width: 0;
 }
 
+/* ===== モード（撮影 / 書き出し） ===== */
+.layout[data-mode="record"] .only-review,
+.layout[data-mode="review"] .only-record {
+  display: none !important;
+}
+
 /* ===== 撮影ステージ ===== */
 .stage {
   display: grid;
@@ -131,22 +137,41 @@
   font: var(--type-body-medium);
 }
 
-.rec-chip {
+.chip {
   position: absolute;
   top: var(--space-3);
   left: var(--space-3);
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--corner-full);
-  background: var(--md-error-container);
-  color: var(--md-on-error-container);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
   font: var(--type-label-large);
 }
 
-.rec-time {
+.chip-rec {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.chip-time {
   font-variant-numeric: tabular-nums;
+}
+
+.preview-progress {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--corner-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font: var(--type-label-large);
 }
 
 .rec-dot {
@@ -192,6 +217,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+.meter-note {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.review-summary {
+  flex: 1 1 16em;
+  min-width: 0;
+}
+
+.review-title {
+  font: var(--type-title-medium);
+  font-weight: 600;
+}
+
+.review-text {
+  margin-top: var(--space-1);
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .btn-record {
   flex: 0 0 auto;
   min-width: 200px;
@@ -203,6 +256,16 @@
 @media (max-width: 599px) {
   .btn-record {
     flex: 1 1 100%;
+  }
+
+  .review-actions {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .review-actions .btn-record {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 
@@ -282,6 +345,11 @@
   color: var(--md-on-surface-variant);
 }
 
+.card-foot {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--md-outline-variant);
+}
+
 .card-badge {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--corner-small);
@@ -290,37 +358,7 @@
   font: var(--type-label-medium);
 }
 
-/* ===== 書き出し ===== */
-.export-body {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.export-foot {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--md-outline-variant);
-}
-
-.result-video {
-  width: 100%;
-  max-height: 60vh;
-  border-radius: var(--corner-medium);
-  background: #000;
-}
-
-.progress-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.progress-text {
-  min-width: 3.5em;
-  text-align: right;
-  font: var(--type-label-large);
-  font-variant-numeric: tabular-nums;
-}
-
+/* ===== 進み具合 ===== */
 progress {
   flex: 1;
   width: 100%;

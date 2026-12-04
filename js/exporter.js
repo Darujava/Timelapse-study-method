@@ -1,6 +1,7 @@
 // 保存したコマを H.264 の MP4 に書き出す（WebCodecs + mp4-muxer）。
 // すべてブラウザの中で処理し、映像はどこにも送らない。
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
+import { drawClock, drawCard, introText, outroText } from './overlay.js';
 
 // H.264 のプロファイル候補（上から順に試す）
 const CODECS = [
@@ -10,6 +11,8 @@ const CODECS = [
   'avc1.42e01f', // Baseline 3.1
 ];
 
+export const CARD_SECONDS = 2;
+
 export function canExport() {
   return 'VideoEncoder' in window && 'VideoFrame' in window;
 }
@@ -17,6 +20,7 @@ export function canExport() {
 // 完成時のコマ数まで、等間隔に間引いたコマを選ぶ
 export function selectFrames(frames, targetCount) {
   if (frames.length <= targetCount) return frames.slice();
+  if (targetCount <= 1) return frames.slice(0, 1);
   const picked = [];
   const step = (frames.length - 1) / (targetCount - 1);
   for (let i = 0; i < targetCount; i++) picked.push(frames[Math.round(i * step)]);
@@ -36,6 +40,13 @@ export function deflickerGains(frames) {
     }
     return Math.min(1.6, Math.max(0.6, sum / count / luma));
   });
+}
+
+// 書き出す動画の長さ（秒）
+export function exportSeconds(session, outputSeconds, options) {
+  const main = Math.min(session.frames.length, Math.round(outputSeconds * session.fps)) / session.fps;
+  const cards = (options.intro?.enabled ? CARD_SECONDS : 0) + (options.outro?.enabled ? CARD_SECONDS : 0);
+  return { main, total: main + cards };
 }
 
 async function pickConfig(width, height, fps) {
@@ -72,12 +83,18 @@ function drawWithGain(ctx, image, width, height, gain) {
   ctx.globalAlpha = 1;
 }
 
-export async function exportMp4({ store, session, outputSeconds, deflicker, canvas, onProgress, signal }) {
+// options: { deflicker, clock: { enabled, position }, intro: { enabled, title }, outro: { enabled } }
+export async function exportMp4({ store, session, outputSeconds, options = {}, canvas, onProgress, signal }) {
   const { width, height, fps } = session;
   const frames = selectFrames(session.frames, Math.round(outputSeconds * fps));
   if (frames.length === 0) throw new Error('書き出すコマがありません');
-  const gains = deflicker ? deflickerGains(frames) : frames.map(() => 1);
+  const gains = options.deflicker ? deflickerGains(frames) : frames.map(() => 1);
+  const cardFrames = CARD_SECONDS * fps;
+  const introCount = options.intro?.enabled ? cardFrames : 0;
+  const outroCount = options.outro?.enabled ? cardFrames : 0;
+  const total = introCount + frames.length + outroCount;
 
+  if (document.fonts?.ready) await document.fonts.ready;
   const config = await pickConfig(width, height, fps);
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
@@ -98,12 +115,28 @@ export async function exportMp4({ store, session, outputSeconds, deflicker, canv
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   const frameDuration = 1e6 / fps;
+  let index = 0;
+
+  async function emit() {
+    if (signal?.aborted) throw new DOMException('中止しました', 'AbortError');
+    if (encodeError) throw encodeError;
+    const frame = new VideoFrame(canvas, { timestamp: Math.round(index * frameDuration), duration: Math.round(frameDuration) });
+    encoder.encode(frame, { keyFrame: index % (fps * 2) === 0 });
+    frame.close();
+    index += 1;
+    // エンコーダーが詰まらないように待つ
+    while (encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+    onProgress?.(index / total);
+  }
 
   try {
-    for (let i = 0; i < frames.length; i++) {
-      if (signal?.aborted) throw new DOMException('中止しました', 'AbortError');
-      if (encodeError) throw encodeError;
+    const intro = introText(session, options.intro?.title);
+    for (let i = 0; i < introCount; i++) {
+      drawCard(ctx, width, height, intro, i, introCount);
+      await emit();
+    }
 
+    for (let i = 0; i < frames.length; i++) {
       const blob = await store.getFrameBlob(frames[i].id);
       if (blob) {
         const image = await createImageBitmap(blob);
@@ -111,14 +144,16 @@ export async function exportMp4({ store, session, outputSeconds, deflicker, canv
         image.close();
       }
       // コマが欠けていたら直前の絵をそのまま使う
-      const frame = new VideoFrame(canvas, { timestamp: Math.round(i * frameDuration), duration: Math.round(frameDuration) });
-      encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
-      frame.close();
-
-      // エンコーダーが詰まらないように待つ
-      while (encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
-      onProgress?.((i + 1) / frames.length);
+      if (options.clock?.enabled) drawClock(ctx, width, height, frames[i].t, session.startedAt, options.clock.position);
+      await emit();
     }
+
+    const outro = outroText(session);
+    for (let i = 0; i < outroCount; i++) {
+      drawCard(ctx, width, height, outro, i, outroCount);
+      await emit();
+    }
+
     await encoder.flush();
     if (encodeError) throw encodeError;
     muxer.finalize();
@@ -128,7 +163,7 @@ export async function exportMp4({ store, session, outputSeconds, deflicker, canv
 
   return {
     blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }),
-    frameCount: frames.length,
-    seconds: frames.length / fps,
+    frameCount: total,
+    seconds: total / fps,
   };
 }

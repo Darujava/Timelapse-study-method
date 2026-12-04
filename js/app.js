@@ -1,11 +1,13 @@
 import { FrameStore } from './store.js';
 import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS } from './recorder.js';
-import { exportMp4, canExport } from './exporter.js';
-import { saveVideo, canPickSaveLocation } from './save.js';
-import { escapeHtml, formatDuration, formatInterval, formatRemaining, fileStamp, createBanners, createConfirm } from './ui.js';
+import { exportSeconds, canExport } from './exporter.js';
+import { Review } from './review.js';
+import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
+  layout: $('layout'),
+  previewFrame: $('preview-frame'),
   video: $('preview'),
   previewEmpty: $('preview-empty'),
   previewEmptyText: $('preview-empty-text'),
@@ -15,49 +17,60 @@ const el = {
   meterNow: $('meter-now'),
   meterTarget: $('meter-target'),
   lengthProgress: $('length-progress'),
+  autoStopNote: $('auto-stop-note'),
   recordButton: $('record-button'),
   recordLabel: $('record-label'),
+  newButton: $('new-button'),
+  discardButton: $('discard-button'),
   elapsed: $('stat-elapsed'),
   interval: $('stat-interval'),
+  nextLabel: $('stat-next-label'),
   next: $('stat-next'),
   frames: $('stat-frames'),
   missed: $('stat-missed'),
-  exportCard: $('export-card'),
-  exportSummary: $('export-summary'),
-  resultVideo: $('result-video'),
-  deflicker: $('deflicker-check'),
-  progressWrap: $('export-progress-wrap'),
-  progress: $('export-progress'),
-  progressText: $('export-progress-text'),
-  exportButton: $('export-button'),
-  saveButton: $('save-button'),
-  saveHelp: $('save-help'),
-  discardButton: $('discard-button'),
+  settingsTitle: $('settings-title'),
   settingsLock: $('settings-lock'),
   cameraSelect: $('camera-select'),
   lengthPresets: [...document.querySelectorAll('input[name="length-preset"]')],
   lengthCustom: $('length-custom'),
   lengthInput: $('length-input'),
+  aspectRadios: [...document.querySelectorAll('input[name="aspect"]')],
   qualitySelect: $('quality-select'),
   qualityHelp: $('quality-help'),
-  aspectRadios: [...document.querySelectorAll('input[name="aspect"]')],
+  autoStopSelect: $('auto-stop-select'),
+  autoStopTime: $('auto-stop-time'),
+  autoStopHelp: $('auto-stop-help'),
   canvas: $('work-canvas'),
 };
 
 const PRESETS = [15, 30, 60];
-const SETTINGS_KEY = 'timelapse-settings';
 const QUALITIES = [
   { longEdge: 1280, label: '軽い' },
   { longEdge: 1920, label: '標準' },
   { longEdge: 3840, label: '高画質' },
 ];
 const ASPECTS = { '16:9': 9 / 16, '4:3': 3 / 4 };
-const settings = { deviceId: '', length: 30, quality: '1920', aspect: '16:9', deflicker: true, ...readSettings() };
-let cameraMax = null; // カメラが出せる最大の幅と高さ { width, height }（分からなければ null）
+const SETTINGS_KEY = 'timelapse-settings';
+const DEFAULTS = {
+  deviceId: '',
+  length: 30,
+  quality: '1920',
+  aspect: '16:9',
+  autoStop: '',
+  autoStopTime: '23:00',
+  deflicker: true,
+  clock: true,
+  clockPosition: 'bottom-right',
+  intro: true,
+  introTitle: '',
+  outro: true,
+};
+const settings = { ...DEFAULTS, ...readSettings() };
 // 動作確認用：?interval=ミリ秒 で最初の撮影間隔を変えられる
 const DEBUG_INTERVAL = Number(new URLSearchParams(location.search).get('interval')) || undefined;
 
 const banners = createBanners($('banners'));
+if (DEBUG_INTERVAL) queueMicrotask(() => (window.__timelapse = { recorder, settings }));
 const confirm = createConfirm($('confirm-dialog'));
 const store = new FrameStore();
 const recorder = new TimelapseRecorder({
@@ -66,14 +79,15 @@ const recorder = new TimelapseRecorder({
   canvas: el.canvas,
   onUpdate: render,
   onWarning: (error) => console.warn('撮影できなかったコマ:', error),
+  onAutoStop: () => finishRecording({ auto: true }),
 });
+const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
 let wakeLock = null;
 let reconnectTimer = null;
-let result = null; // { blob, url, name }
-let exporting = false;
 let missedWhenHidden = 0;
+let cameraMax = null; // カメラが出せる最大の幅と高さ { width, height }（分からなければ null）
 
 function readSettings() {
   try {
@@ -92,29 +106,67 @@ function clampLength(value) {
   return Math.min(120, Math.max(5, Number.isFinite(n) ? n : 30));
 }
 
+function clockLabel(time) {
+  const d = new Date(time);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return sameDay ? hm : `明日 ${hm}`;
+}
+
+// ===== 自動で終了 =====
+function autoStopAt(now = Date.now()) {
+  if (!settings.autoStop) return null;
+  if (settings.autoStop !== 'at') return now + Number(settings.autoStop) * 60000;
+  const [h, m] = settings.autoStopTime.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  const at = new Date(now);
+  at.setHours(h, m, 0, 0);
+  if (at.getTime() <= now) at.setDate(at.getDate() + 1); // 過ぎていたら明日
+  return at.getTime();
+}
+
+function renderAutoStop(recording) {
+  el.autoStopTime.hidden = settings.autoStop !== 'at';
+  const planned = recording ? recorder.session.autoStopAt : autoStopAt();
+  el.autoStopHelp.textContent = planned
+    ? `${clockLabel(planned)} に終了します（${formatRemaining(planned - Date.now())}）。終了したら通知します。`
+    : '撮影を始めた時点から数えます。';
+  el.autoStopNote.hidden = !(recording && planned);
+  el.autoStopNote.textContent = planned ? `${clockLabel(planned)} に自動で終了します（${formatRemaining(planned - Date.now())}）` : '';
+}
+
 // ===== 画面の更新 =====
 function render() {
   const s = recorder.session;
   const recording = recorder.recording;
   const count = s?.frames.length ?? 0;
-  const hasData = !recording && count > 0;
+  const reviewing = !recording && count > 0;
   const now = Date.now();
   const end = recording ? now : s?.stoppedAt ?? s?.startedAt ?? 0;
   const elapsed = s ? end - s.startedAt : 0;
 
-  // 撮影ボタン：一番強いボタンは画面に1つだけ。撮影データがあるときは書き出しを主役にする
-  el.recordLabel.textContent = recording ? '撮影を終了' : hasData ? '新しく撮影' : '撮影を開始';
-  el.recordButton.classList.toggle('btn-filled', !recording && !hasData);
-  el.recordButton.classList.toggle('btn-tonal', hasData);
+  el.layout.dataset.mode = reviewing ? 'review' : 'record';
+  el.settingsTitle.textContent = reviewing ? '書き出しの設定' : '撮影の設定';
+  if (reviewing) el.previewFrame.style.aspectRatio = `${s.width} / ${s.height}`;
+  else fitPreviewToVideo();
+
+  // 撮影ボタン
+  el.recordLabel.textContent = recording ? '撮影を終了' : '撮影を開始';
+  el.recordButton.classList.toggle('btn-filled', !recording);
   el.recordButton.classList.toggle('btn-stop', recording);
-  el.recordButton.disabled = exporting || (!recording && !stream);
+  el.recordButton.disabled = !recording && !stream;
   el.recChip.hidden = !recording;
   el.recElapsed.textContent = formatDuration(elapsed);
 
   // 設定は撮影中・書き出し中は変えられない
-  const locked = recording || exporting;
+  const locked = recording || review.exporting;
   el.settingsLock.hidden = !recording;
-  for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, ...el.lengthPresets, ...el.aspectRadios]) input.disabled = locked;
+  for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, el.autoStopSelect, el.autoStopTime, ...el.lengthPresets, ...el.aspectRadios]) {
+    input.disabled = locked;
+  }
+  el.newButton.disabled = review.exporting;
+  el.discardButton.disabled = review.exporting;
+  renderAutoStop(recording);
 
   // 今止めたときの長さ
   const targetSeconds = recording ? s.outputSeconds : settings.length;
@@ -123,31 +175,25 @@ function render() {
   el.meterTarget.textContent = targetSeconds;
   el.lengthProgress.value = nowSeconds / targetSeconds;
 
+  // 状況
   el.elapsed.textContent = formatDuration(elapsed);
   el.interval.textContent = formatInterval(s?.intervalMs ?? DEBUG_INTERVAL ?? INITIAL_INTERVAL_MS);
-  el.next.textContent = recording ? formatRemaining(Math.max(0, s.targetFrames * 2 - count) * s.intervalMs) : '—';
+  if (reviewing) {
+    el.nextLabel.textContent = '完成する動画';
+    el.next.textContent = `${Math.round(exportSeconds(s, settings.length, review.options()).total)}秒`;
+  } else {
+    el.nextLabel.textContent = '次に間隔が広がるまで';
+    el.next.textContent = recording ? formatRemaining(Math.max(0, s.targetFrames * 2 - count) * s.intervalMs) : '—';
+  }
   el.frames.textContent = count.toLocaleString('ja-JP');
   el.missed.hidden = !s?.missed;
-  el.missed.textContent = s?.missed ? `撮れなかったコマ ${s.missed.toLocaleString('ja-JP')}` : '';
-
-  // 書き出し
-  el.exportCard.hidden = !hasData;
-  if (hasData) {
-    const outSeconds = Math.min(count, settings.length * OUTPUT_FPS) / OUTPUT_FPS;
-    const short = count < settings.length * OUTPUT_FPS;
-    el.exportSummary.textContent =
-      `${formatDuration(elapsed)} の撮影から、${Math.round(outSeconds)}秒（${s.width}×${s.height}）の動画を作ります。` +
-      (short ? ' 撮影が短いため、設定した長さより短くなります。' : '');
-    el.exportButton.hidden = Boolean(result);
-    el.exportButton.disabled = exporting || !canExport();
-    el.saveButton.hidden = !result;
-    el.saveButton.textContent = canPickSaveLocation() ? '保存先を選んで保存' : 'ダウンロード';
-    el.saveHelp.hidden = !result || canPickSaveLocation();
-    el.saveHelp.textContent =
-      'このブラウザでは保存先を選べないため、ダウンロードフォルダに保存されます。Safari は「設定」→「一般」→「ファイルのダウンロード先」を「ダウンロードごとに確認」にすると選べます。';
-    el.discardButton.disabled = exporting;
-    el.deflicker.disabled = exporting;
+  if (s?.missed) {
+    const r = s.missedReasons ?? {};
+    el.missed.textContent = `撮れなかったコマ ${s.missed.toLocaleString('ja-JP')}`;
+    el.missed.title = `合図の遅れ ${r.late ?? 0}・映像なし ${r.noFrame ?? 0}・失敗 ${r.error ?? 0}`;
   }
+
+  if (reviewing) review.update(s);
 }
 
 // ===== 画質と縦横比 =====
@@ -167,24 +213,19 @@ function renderQualityOptions() {
     const size = sizeFor(q.longEdge);
     if (!options.length || size.width > options.at(-1).size.width) options.push({ ...q, size });
   }
-  el.qualitySelect.replaceChildren(
-    ...options.map((q) => new Option(`${q.label}（${q.size.width}×${q.size.height}）`, String(q.longEdge))),
-  );
+  el.qualitySelect.replaceChildren(...options.map((q) => new Option(`${q.label}（${q.size.width}×${q.size.height}）`, String(q.longEdge))));
   const wanted = Number(settings.quality);
-  const chosen = options.findLast((q) => q.longEdge <= wanted) ?? options[0];
-  el.qualitySelect.value = String(chosen.longEdge);
+  el.qualitySelect.value = String((options.findLast((q) => q.longEdge <= wanted) ?? options[0]).longEdge);
 
   const hidden = QUALITIES.filter((q) => !options.some((o) => o.longEdge === q.longEdge));
   const max = options.at(-1).size;
   el.qualityHelp.hidden = hidden.length === 0;
-  el.qualityHelp.textContent = hidden.length
-    ? `このカメラは ${max.width}×${max.height} が最大のため、${hidden.map((q) => q.label).join('・')}は選べません。`
-    : '';
+  el.qualityHelp.textContent = hidden.length ? `このカメラは ${max.width}×${max.height} が最大のため、${hidden.map((q) => q.label).join('・')}は選べません。` : '';
 }
 
 function fitPreviewToVideo() {
   const { videoWidth, videoHeight } = el.video;
-  if (videoWidth && videoHeight) el.video.parentElement.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
+  if (videoWidth && videoHeight) el.previewFrame.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
 }
 
 // ===== カメラ =====
@@ -233,12 +274,12 @@ async function startCamera({ silent = false } = {}) {
   track.addEventListener('ended', onTrackEnded);
   recorder.setTrack(track);
   el.video.srcObject = stream;
+  el.previewEmpty.hidden = true;
 
   // カメラが出せない画質は選べないようにする
   const caps = track.getCapabilities?.();
   cameraMax = caps?.width?.max && caps?.height?.max ? { width: caps.width.max, height: caps.height.max } : null;
   renderQualityOptions();
-  el.previewEmpty.hidden = true;
 
   // 許可をもらうとカメラ名が読めるようになるので、一覧を作り直す
   const chosen = track.getSettings().deviceId || deviceId;
@@ -294,30 +335,34 @@ function releaseWakeLock() {
 }
 
 // ===== 撮影 =====
-function clearResult() {
-  if (result) URL.revokeObjectURL(result.url);
-  result = null;
-  el.resultVideo.removeAttribute('src');
-  el.resultVideo.hidden = true;
-  el.progressWrap.hidden = true;
-}
-
 async function discardRecording({ ask = true } = {}) {
   if (ask) {
-    const ok = await confirm({
-      heading: '撮影データを削除しますか？',
-      body: '保存したコマはすべて消え、元に戻せません。',
-      okLabel: '削除する',
-      danger: true,
-    });
+    const ok = await confirm({ heading: '撮影データを削除しますか？', body: '保存したコマはすべて消え、元に戻せません。', okLabel: '削除する', danger: true });
     if (!ok) return false;
   }
   await store.clear();
   recorder.clear();
-  clearResult();
-  banners.remove('restore');
+  review.reset();
+  for (const id of ['restore', 'saved', 'auto-stop', 'hidden']) banners.remove(id);
   render();
   return true;
+}
+
+async function finishRecording({ auto = false } = {}) {
+  if (!recorder.recording) return;
+  await recorder.stop();
+  clearInterval(reconnectTimer);
+  banners.remove('reconnect');
+  releaseWakeLock();
+  render();
+  if (auto) {
+    const message = '設定した時間になったので、撮影を終了しました。書き出して保存してください。';
+    banners.show('auto-stop', { kind: 'success', html: `<strong>撮影が終わりました。</strong> ${message}` });
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('タイムラプスの撮影が終わりました', { body: message });
+    }
+  }
+  $('export-button').focus();
 }
 
 async function toggleRecording() {
@@ -327,29 +372,18 @@ async function toggleRecording() {
       body: '終了すると、この撮影の続きは撮れません。撮ったコマは書き出せます。',
       okLabel: '終了する',
     });
-    if (!ok) return;
-    await recorder.stop();
-    clearInterval(reconnectTimer);
-    banners.remove('reconnect');
-    releaseWakeLock();
-    render();
-    el.exportButton.focus();
-    el.exportCard.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (ok) await finishRecording();
     return;
   }
-  if (recorder.session?.frames.length) {
-    const ok = await confirm({
-      heading: '新しく撮影しますか？',
-      body: '今ある撮影データは削除され、元に戻せません。必要なら先に書き出して保存してください。',
-      okLabel: '削除して撮影',
-      danger: true,
-    });
-    if (!ok || !(await discardRecording({ ask: false }))) return;
-  }
-  clearResult();
   try {
-    await recorder.start({ outputSeconds: settings.length, longEdge: Number(el.qualitySelect.value), initialIntervalMs: DEBUG_INTERVAL });
+    await recorder.start({
+      outputSeconds: settings.length,
+      longEdge: Number(el.qualitySelect.value),
+      initialIntervalMs: DEBUG_INTERVAL,
+      autoStopAt: autoStopAt(),
+    });
     missedWhenHidden = 0;
+    banners.remove('auto-stop');
     await requestWakeLock();
   } catch (error) {
     banners.show('record', { kind: 'warning', html: `<strong>撮影を始められませんでした。</strong> ${escapeHtml(error.message)}` });
@@ -357,55 +391,14 @@ async function toggleRecording() {
   render();
 }
 
-// ===== 書き出しと保存 =====
-async function runExport() {
-  if (!recorder.session || exporting) return;
-  exporting = true;
-  clearResult();
-  el.progressWrap.hidden = false;
-  el.progress.value = 0;
-  el.progressText.textContent = '0%';
-  render();
-  try {
-    const { blob } = await exportMp4({
-      store,
-      session: recorder.session,
-      outputSeconds: settings.length,
-      deflicker: el.deflicker.checked,
-      canvas: el.canvas,
-      onProgress: (ratio) => {
-        el.progress.value = ratio;
-        el.progressText.textContent = `${Math.floor(ratio * 100)}%`;
-      },
-    });
-    result = { blob, url: URL.createObjectURL(blob), name: `timelapse-${fileStamp(recorder.session.startedAt)}.mp4` };
-    el.resultVideo.src = result.url;
-    el.resultVideo.hidden = false;
-    el.progressWrap.hidden = true;
-  } catch (error) {
-    el.progressWrap.hidden = true;
-    banners.show('export', { kind: 'warning', html: `<strong>書き出しに失敗しました。</strong> ${escapeHtml(error.message)}` });
-  } finally {
-    exporting = false;
-    render();
-    if (result) el.saveButton.focus();
-  }
-}
-
-async function runSave() {
-  if (!result) return;
-  try {
-    const { saved, name, downloaded } = await saveVideo(result.blob, result.name);
-    if (!saved) return;
-    banners.show('saved', {
-      kind: 'success',
-      html: downloaded
-        ? `<strong>ダウンロードしました：</strong>${escapeHtml(name)}`
-        : `<strong>保存しました：</strong>${escapeHtml(name)}`,
-    });
-  } catch (error) {
-    banners.show('saved', { kind: 'warning', html: `<strong>保存できませんでした。</strong> ${escapeHtml(error.message)}` });
-  }
+async function startNewRecording() {
+  const ok = await confirm({
+    heading: '新しく撮影しますか？',
+    body: '今ある撮影データは削除され、元に戻せません。必要なら先に書き出して保存してください。',
+    okLabel: '削除して撮影へ',
+    danger: true,
+  });
+  if (ok) await discardRecording({ ask: false });
 }
 
 // ===== 設定 =====
@@ -419,7 +412,7 @@ function applyLengthUI() {
 function setLength(seconds) {
   settings.length = clampLength(seconds);
   saveSettings();
-  if (result) clearResult(); // 長さが変わったら書き出し直す
+  review.clearResult(); // 長さが変わったら書き出し直す
   render();
 }
 
@@ -439,12 +432,6 @@ el.lengthInput.addEventListener('change', () => {
   setLength(el.lengthInput.value);
   el.lengthInput.value = settings.length;
 });
-
-el.cameraSelect.addEventListener('change', () => {
-  settings.deviceId = el.cameraSelect.value;
-  saveSettings();
-  startCamera();
-});
 for (const radio of el.aspectRadios) {
   radio.addEventListener('change', () => {
     settings.aspect = radio.value;
@@ -453,27 +440,36 @@ for (const radio of el.aspectRadios) {
     if (stream) startCamera();
   });
 }
-el.video.addEventListener('loadedmetadata', fitPreviewToVideo);
-el.video.addEventListener('resize', fitPreviewToVideo);
-
+el.cameraSelect.addEventListener('change', () => {
+  settings.deviceId = el.cameraSelect.value;
+  saveSettings();
+  startCamera();
+});
 el.qualitySelect.addEventListener('change', () => {
   settings.quality = el.qualitySelect.value;
   saveSettings();
   if (stream) startCamera();
 });
-el.deflicker.addEventListener('change', () => {
-  settings.deflicker = el.deflicker.checked;
+el.autoStopSelect.addEventListener('change', () => {
+  settings.autoStop = el.autoStopSelect.value;
   saveSettings();
-  if (result) {
-    clearResult();
-    render();
+  // 終了を知らせる通知の許可をもらう（操作の直後でないと聞けない）
+  if (settings.autoStop && 'Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
   }
+  render();
+});
+el.autoStopTime.addEventListener('change', () => {
+  settings.autoStopTime = el.autoStopTime.value || DEFAULTS.autoStopTime;
+  saveSettings();
+  render();
 });
 
+el.video.addEventListener('loadedmetadata', fitPreviewToVideo);
+el.video.addEventListener('resize', fitPreviewToVideo);
 el.cameraStartButton.addEventListener('click', () => startCamera());
 el.recordButton.addEventListener('click', toggleRecording);
-el.exportButton.addEventListener('click', runExport);
-el.saveButton.addEventListener('click', runSave);
+el.newButton.addEventListener('click', startNewRecording);
 el.discardButton.addEventListener('click', () => discardRecording());
 
 document.addEventListener('visibilitychange', () => {
@@ -484,7 +480,7 @@ document.addEventListener('visibilitychange', () => {
   }
   requestWakeLock();
   if (recorder.session.missed > missedWhenHidden) {
-    banners.show('hidden', { html: 'タブが隠れている間に、撮れなかったコマがありました。撮影中はこのタブを表示したままにしてください。' });
+    banners.show('hidden', { html: 'タブが隠れている間に、撮れなかったコマがありました。撮影中はこのタブを表示したままにするのがいちばん確実です。' });
   }
 });
 
@@ -499,7 +495,8 @@ navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
   if (current) el.cameraSelect.value = current;
 });
 
-setInterval(() => recorder.recording && render(), 1000);
+// 経過時間や「あと何分」の表示を進める
+setInterval(() => (recorder.recording || el.layout.dataset.mode === 'record') && render(), 1000);
 
 // ===== 起動 =====
 async function cameraAlreadyAllowed() {
@@ -512,11 +509,12 @@ async function cameraAlreadyAllowed() {
 
 async function init() {
   settings.length = clampLength(settings.length);
+  if (!ASPECTS[settings.aspect]) settings.aspect = DEFAULTS.aspect;
   applyLengthUI();
-  if (!ASPECTS[settings.aspect]) settings.aspect = '16:9';
   for (const radio of el.aspectRadios) radio.checked = radio.value === settings.aspect;
   renderQualityOptions();
-  el.deflicker.checked = settings.deflicker;
+  el.autoStopSelect.value = settings.autoStop;
+  el.autoStopTime.value = settings.autoStopTime;
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     banners.show('support', { kind: 'warning', dismissible: false, html: '<strong>このページではカメラを使えません。</strong> HTTPS で開くか、最新の Chrome か Safari を使ってください。' });
@@ -534,7 +532,7 @@ async function init() {
     banners.show('restore', {
       html: interrupted
         ? '<strong>前回の撮影が途中で終わっていました。</strong> そこまでに撮ったコマは保存されているので、書き出せます。'
-        : '<strong>前回の撮影データがあります。</strong> 書き出すか、削除してから新しく撮影してください。',
+        : '<strong>前回の撮影データがあります。</strong> 書き出すか、「新しく撮影」で削除してから撮影してください。',
     });
   } else if (saved) {
     await store.clear();

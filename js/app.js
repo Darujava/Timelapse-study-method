@@ -55,6 +55,8 @@ const el = {
   stage: document.querySelector('.stage'),
   settingsToggle: $('settings-toggle'),
   worldCheck: $('world-check'),
+  worldGrowCheck: $('world-grow-check'),
+  worldCardOff: $('world-card-off'),
   helpButton: $('help-button'),
   helpDialog: $('help-dialog'),
   settingsToggleLabel: $('settings-toggle-label'),
@@ -81,6 +83,7 @@ const DEFAULTS = {
   previewHidden: false,
   autoBlind: false,
   world: true,
+  worldGrow: true,
   deflicker: true,
   clock: true,
   clockPosition: 'bottom-right',
@@ -273,12 +276,15 @@ function render() {
   }
 
   if (reviewing) review.update(s);
-  worldCard.update(recording);
-  // ワールドページの集中タイマーと二重に数えないよう、撮影中であることを知らせる
-  if (recording && now - lastHeartbeat > 5000) {
+  // 「撮影した時間で島を育てる」がオフなら、撮影していても島には数えない
+  const counting = recording && settings.worldGrow;
+  worldCard.update(counting);
+  el.worldCardOff.hidden = settings.worldGrow;
+  // ワールドページの集中タイマーと二重に数えないよう、島に数えている撮影中であることを知らせる
+  if (counting && now - lastHeartbeat > 5000) {
     localStorage.setItem('timelapse-recording-heartbeat', String(now));
     lastHeartbeat = now;
-  } else if (!recording && lastHeartbeat) {
+  } else if (!counting && lastHeartbeat) {
     localStorage.removeItem('timelapse-recording-heartbeat');
     lastHeartbeat = 0;
   }
@@ -575,6 +581,11 @@ for (const radio of el.timerPlaces) {
     placeTimer();
   });
 }
+el.worldGrowCheck.addEventListener('change', () => {
+  settings.worldGrow = el.worldGrowCheck.checked;
+  saveSettings();
+  render();
+});
 el.worldCheck.addEventListener('change', () => {
   settings.world = el.worldCheck.checked;
   saveSettings();
@@ -668,6 +679,7 @@ async function init() {
   placeTimer();
   applySettingsOpen();
   el.worldCheck.checked = settings.world;
+  el.worldGrowCheck.checked = settings.worldGrow;
   worldCard.setEnabled(settings.world);
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {

@@ -844,6 +844,11 @@ progress::-moz-progress-bar {
   font-variant-numeric: tabular-nums;
 }
 
+.world-card-off {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
 .world-card-news {
   justify-self: start;
   padding: var(--space-1) var(--space-3);

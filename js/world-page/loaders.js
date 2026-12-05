@@ -9,6 +9,7 @@ export const LOADERS = {
   snow: () => import('../world/snow.js'),
   observatory: () => import('../world/observatory.js'),
   campus: () => import('../world/campus.js'),
+  station: () => import('../world/station.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）

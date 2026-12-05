@@ -129,6 +129,34 @@ export const WORLDS = [
     ],
   },
   {
+    // 駅前の街（建物の形は PLATEAU の LOD2 を加工）
+    id: 'station',
+    previewScale: 1.2,
+    name: '駅前の街',
+    hours: 20,
+    credit: '建物の形：国土交通省 Project PLATEAU の3D都市モデル（LOD2）を加工して作成。道路と広場の位置：© OpenStreetMap contributors',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに駅前の街ができていきます' },
+      { at: 5, key: 'roads', name: '道路', note: '大通りと交差点ができました' },
+      { at: 15, key: 'plaza', name: '駅前広場', note: '駅前に広場ができました' },
+      { at: 25, key: 'tracks', name: '線路と電停', note: '大通りに路面電車の線路と電停ができました' },
+      { at: 40, key: 'station', name: '駅の建物', note: '駅の建物が建ちました' },
+      { at: 60, key: 'terminal', name: 'バスターミナル', note: '広場にバスターミナルの屋根ができました' },
+      { at: 75, key: 'parked', name: 'バスとタクシー', note: 'バスとタクシーが待っています' },
+      { at: 100, key: 'low', name: '低い建物', note: '通りに低い建物が並びました' },
+      { at: 140, key: 'mid', name: '中くらいのビル', note: '中くらいのビルが建ちました' },
+      { at: 180, key: 'trees', name: '並木', note: '通りに並木が植えられました' },
+      { at: 220, key: 'statue', name: '駅前の銅像', note: '広場に銅像が立ちました' },
+      { at: 270, key: 'tall', name: '高いビル', note: '高いビルが建ちました' },
+      { at: 330, key: 'landmark', name: '駅前の大きな店', note: '交差点の角に、いちばん大きなビルが建ちました' },
+      { at: 380, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
+      { at: 430, key: 'trams', name: '路面電車', note: '路面電車が走り始めました' },
+      { at: 480, key: 'traffic', name: '車とバス', note: '大通りを車とバスが行き交います' },
+      { at: 540, key: 'people', name: '人びと', note: '駅前に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '駅前の街が完成しました。夜にはビルの窓と街灯に明かりがともります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -159,7 +187,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

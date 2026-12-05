@@ -14,8 +14,18 @@
 <body>
   <header class="app-header">
     <div class="app-header-inner">
-      <h1 class="app-title">タイムラプス撮影</h1>
-      <p class="app-subtitle">撮るほど撮影間隔が自動で広がり、決めた長さの動画にまとまります。映像はこのブラウザの中だけで処理します。</p>
+      <div class="app-heading">
+        <h1 class="app-title">タイムラプス撮影</h1>
+        <p class="app-subtitle">撮るほど撮影間隔が自動で広がり、決めた長さの動画にまとまります。映像はこのブラウザの中だけで処理します。</p>
+      </div>
+      <button id="settings-toggle" type="button" class="btn btn-tonal settings-toggle" aria-controls="settings-pane" aria-expanded="true">
+        <svg class="btn-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" />
+        </svg>
+        <span id="settings-toggle-label">設定を隠す</span>
+      </button>
     </div>
   </header>
 
@@ -30,21 +40,6 @@
           <div id="preview-empty" class="preview-empty only-record">
             <p id="preview-empty-text">カメラを起動すると、ここに映像が出ます</p>
             <button id="camera-start-button" type="button" class="btn btn-tonal">カメラを起動</button>
-          </div>
-          <div id="countdown" class="countdown only-record" role="timer" aria-label="自動終了までの残り時間" hidden>
-            <svg class="countdown-ring" viewBox="0 0 48 48" aria-hidden="true">
-              <circle class="countdown-track" cx="24" cy="24" r="20" pathLength="100"></circle>
-              <circle id="countdown-ring" class="countdown-value" cx="24" cy="24" r="20" pathLength="100"></circle>
-            </svg>
-            <div class="countdown-body">
-              <span id="countdown-label" class="countdown-label">自動終了まで</span>
-              <span id="countdown-time" class="countdown-time"></span>
-              <span id="countdown-end" class="countdown-end"></span>
-            </div>
-          </div>
-          <div id="countdown-final" class="countdown-final only-record" aria-hidden="true" hidden>
-            <span id="countdown-final-num" class="countdown-final-num"></span>
-            <span class="countdown-final-label">秒後に終了</span>
           </div>
           <div id="rec-chip" class="chip chip-rec" hidden>
             <span class="rec-dot" aria-hidden="true"></span>
@@ -111,10 +106,32 @@
             <p id="stat-missed" class="stat-note" hidden></p>
           </div>
         </dl>
+
+        <!-- 自動終了までのタイマー（自動終了を設定して撮影しているときだけ） -->
+        <section id="countdown" class="countdown only-record" role="timer" aria-labelledby="countdown-label" hidden>
+          <svg class="countdown-ring" viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="countdown-track" cx="24" cy="24" r="20" pathLength="100"></circle>
+            <circle id="countdown-ring" class="countdown-value" cx="24" cy="24" r="20" pathLength="100"></circle>
+          </svg>
+          <div class="countdown-body">
+            <h2 id="countdown-label" class="countdown-label">自動終了まで</h2>
+            <p id="countdown-time" class="countdown-time"></p>
+          </div>
+          <dl class="countdown-meta">
+            <div>
+              <dt>終了</dt>
+              <dd id="countdown-end"></dd>
+            </div>
+            <div>
+              <dt>進み具合</dt>
+              <dd id="countdown-percent"></dd>
+            </div>
+          </dl>
+        </section>
       </section>
     </div>
 
-    <aside class="pane pane-side" aria-label="設定">
+    <aside id="settings-pane" class="pane pane-side" aria-label="設定">
       <section class="card" aria-labelledby="settings-title">
         <div class="card-head">
           <h2 id="settings-title" class="card-title">撮影の設定</h2>
@@ -188,6 +205,15 @@
           </div>
           <p id="auto-stop-help" class="field-help">撮影を始めた時点から数えます。</p>
         </div>
+
+        <fieldset class="field only-record">
+          <legend class="field-label">タイマーの表示位置</legend>
+          <div class="segmented" role="radiogroup" aria-label="タイマーの表示位置">
+            <label class="segment"><input type="radio" name="timer-place" value="below"><span>状況の下</span></label>
+            <label class="segment"><input type="radio" name="timer-place" value="overlay"><span>プレビューの上</span></label>
+          </div>
+          <p class="field-help">自動で終了を設定したときに出る残り時間のタイマーです。撮影中も変えられます。</p>
+        </fieldset>
 
         <!-- 書き出しモードだけの設定 -->
         <label class="check only-review">

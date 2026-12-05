@@ -40,6 +40,11 @@ const el = {
   autoStopSelect: $('auto-stop-select'),
   autoStopTime: $('auto-stop-time'),
   autoStopHelp: $('auto-stop-help'),
+  timerPlaces: [...document.querySelectorAll('input[name="timer-place"]')],
+  countdown: $('countdown'),
+  stage: document.querySelector('.stage'),
+  settingsToggle: $('settings-toggle'),
+  settingsToggleLabel: $('settings-toggle-label'),
   canvas: $('work-canvas'),
 };
 
@@ -58,6 +63,8 @@ const DEFAULTS = {
   aspect: '16:9',
   autoStop: '',
   autoStopTime: '23:00',
+  timerPlace: 'below',
+  settingsOpen: true,
   deflicker: true,
   clock: true,
   clockPosition: 'bottom-right',
@@ -141,6 +148,22 @@ function renderAutoStop(recording) {
     countdown.hide();
     document.title = recording ? `撮影中 | タイムラプス撮影` : 'タイムラプス撮影';
   }
+}
+
+// タイマーを「状況の下」か「プレビューの上」に置く
+function placeTimer() {
+  const overlay = settings.timerPlace === 'overlay';
+  const parent = overlay ? el.previewFrame : el.stage;
+  if (el.countdown.parentElement !== parent) parent.append(el.countdown);
+  el.countdown.classList.toggle('countdown-overlay', overlay);
+}
+
+// 設定欄を右側に折りたたむ
+function applySettingsOpen() {
+  const open = settings.settingsOpen;
+  el.layout.dataset.settings = open ? 'open' : 'closed';
+  el.settingsToggle.setAttribute('aria-expanded', String(open));
+  el.settingsToggleLabel.textContent = open ? '設定を隠す' : '設定を表示';
 }
 
 // ===== 画面の更新 =====
@@ -472,6 +495,18 @@ el.autoStopSelect.addEventListener('change', () => {
   }
   render();
 });
+for (const radio of el.timerPlaces) {
+  radio.addEventListener('change', () => {
+    settings.timerPlace = radio.value;
+    saveSettings();
+    placeTimer();
+  });
+}
+el.settingsToggle.addEventListener('click', () => {
+  settings.settingsOpen = !settings.settingsOpen;
+  saveSettings();
+  applySettingsOpen();
+});
 el.autoStopTime.addEventListener('change', () => {
   settings.autoStopTime = el.autoStopTime.value || DEFAULTS.autoStopTime;
   saveSettings();
@@ -528,6 +563,10 @@ async function init() {
   renderQualityOptions();
   el.autoStopSelect.value = settings.autoStop;
   el.autoStopTime.value = settings.autoStopTime;
+  if (!['below', 'overlay'].includes(settings.timerPlace)) settings.timerPlace = DEFAULTS.timerPlace;
+  for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
+  placeTimer();
+  applySettingsOpen();
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     banners.show('support', { kind: 'warning', dismissible: false, html: '<strong>このページではカメラを使えません。</strong> HTTPS で開くか、最新の Chrome か Safari を使ってください。' });

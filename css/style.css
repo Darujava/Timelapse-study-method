@@ -11,6 +11,29 @@
 
 .app-header-inner {
   padding-block: var(--space-5) var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.app-heading {
+  min-width: 0;
+}
+
+.settings-toggle {
+  flex: none;
+  gap: var(--space-2);
+  padding-inline: var(--space-4) var(--space-5);
+}
+
+.btn-svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .app-title {
@@ -86,6 +109,27 @@
   .pane-side {
     position: sticky;
     top: var(--space-4);
+  }
+
+  /* 設定を隠したときは、プレビュー側を横いっぱいに使う */
+  .layout[data-settings="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.layout[data-settings="closed"] .pane-side {
+  display: none;
+}
+
+/* 設定を表示したときは、右から入ってくる */
+.layout[data-settings="open"] .pane-side {
+  animation: side-in var(--motion-long) var(--ease-emphasized-decelerate);
+}
+
+@keyframes side-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
   }
 }
 
@@ -280,34 +324,33 @@
   border-radius: 3px;
 }
 
-/* ===== 自動終了のカウントダウン ===== */
+/* ===== 自動終了のタイマー（状況の下） ===== */
 .countdown {
   --cd-accent: var(--md-primary);
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
-  border-radius: var(--corner-full);
-  background: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--corner-large);
+  background: var(--md-surface-container);
   color: var(--md-on-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  transition:
+    background-color var(--motion-medium) var(--ease-standard),
+    color var(--motion-medium) var(--ease-standard);
   animation: cd-enter var(--motion-long) var(--ease-emphasized-decelerate);
 }
 
 .countdown[data-phase="soon"],
 .countdown[data-phase="final"] {
   --cd-accent: var(--md-tertiary);
-  background: color-mix(in srgb, var(--md-tertiary-container) 92%, transparent);
+  background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
 }
 
 .countdown-ring {
-  width: 48px;
-  height: 48px;
+  width: 72px;
+  height: 72px;
   flex: none;
   transform: rotate(-90deg);
 }
@@ -318,7 +361,7 @@
 }
 
 .countdown-track {
-  stroke: color-mix(in srgb, currentColor 16%, transparent);
+  stroke: color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .countdown-value {
@@ -333,22 +376,42 @@
 }
 
 .countdown-body {
-  display: grid;
-  line-height: 1.2;
+  flex: 1 1 12em;
+  min-width: 0;
 }
 
-.countdown-label,
-.countdown-end {
-  font: var(--type-label-medium);
+.countdown-label {
+  font: var(--type-label-large);
   color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 .countdown-time {
   display: flex;
-  font: var(--type-headline-small);
+  margin-top: var(--space-1);
+  font: var(--type-display-large);
+  font-size: clamp(2.25rem, 5vw, 3.5625rem);
+  line-height: 1.1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
+  transform-origin: left center;
+}
+
+.countdown-meta {
+  margin: 0;
+  display: flex;
+  gap: var(--space-5);
+}
+
+.countdown-meta dt {
+  font: var(--type-label-medium);
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.countdown-meta dd {
+  margin: var(--space-1) 0 0;
+  font: var(--type-title-large);
+  font-variant-numeric: tabular-nums;
 }
 
 .digit {
@@ -366,6 +429,11 @@
   animation: digit-in var(--motion-medium) var(--ease-emphasized-decelerate);
 }
 
+/* 残り60秒：1秒ごとに数字全体が少し弾む */
+.time-pop {
+  animation: time-pop var(--motion-long) var(--ease-emphasized-decelerate);
+}
+
 @keyframes digit-in {
   from {
     transform: translateY(60%);
@@ -373,47 +441,15 @@
   }
 }
 
-@keyframes cd-enter {
+@keyframes time-pop {
   from {
-    transform: translateY(-8px) scale(0.96);
-    opacity: 0;
+    transform: scale(1.08);
   }
 }
 
-/* 残り60秒：中央に大きく */
-.countdown-final {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--space-1);
-  pointer-events: none;
-  background: radial-gradient(circle, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0 / 0) 60%);
-  color: #fff;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
-  animation: fade-in var(--motion-long) var(--ease-standard);
-}
-
-.countdown-final-num {
-  font: var(--type-display-large);
-  font-size: clamp(3.5rem, 12vw, 7rem);
-  line-height: 1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.countdown-final-num.final-in {
-  animation: final-in var(--motion-medium) var(--ease-emphasized-decelerate);
-}
-
-.countdown-final-label {
-  font: var(--type-title-medium);
-}
-
-@keyframes final-in {
+@keyframes cd-enter {
   from {
-    transform: scale(1.25);
+    transform: translateY(8px);
     opacity: 0;
   }
 }
@@ -424,24 +460,86 @@
   }
 }
 
+/* プレビューの上に置くとき：右上の小さなカード */
+.countdown-overlay {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.countdown-overlay[data-phase="soon"],
+.countdown-overlay[data-phase="final"] {
+  background: color-mix(in srgb, var(--md-tertiary-container) 92%, transparent);
+}
+
+.countdown-overlay .countdown-ring {
+  width: 44px;
+  height: 44px;
+}
+
+.countdown-overlay .countdown-body {
+  flex: none;
+}
+
+.countdown-overlay .countdown-label {
+  font: var(--type-label-medium);
+}
+
+.countdown-overlay .countdown-time {
+  margin-top: 0;
+  font: var(--type-headline-small);
+  font-weight: 600;
+}
+
+.countdown-overlay .countdown-meta {
+  display: none;
+}
+
 @media (max-width: 599px) {
   .countdown {
-    padding-right: var(--space-3);
-    gap: var(--space-2);
+    padding: var(--space-4);
   }
 
-  .countdown-ring {
-    width: 36px;
-    height: 36px;
+  .countdown-overlay {
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   }
 
-  .countdown-time {
+  .countdown-overlay .countdown-ring {
+    width: 32px;
+    height: 32px;
+  }
+
+  .countdown-overlay .countdown-time {
     font: var(--type-title-medium);
     font-weight: 600;
   }
 
-  .countdown-end {
-    display: none;
+  .settings-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .settings-toggle {
+    padding: 0;
+    width: 48px;
+  }
+
+  .countdown-ring {
+    width: 56px;
+    height: 56px;
+  }
+
+  .countdown-meta {
+    flex: 1 1 100%;
   }
 }
 
@@ -617,8 +715,15 @@ progress::-moz-progress-bar {
 
   /* 動きを減らす設定：移動・拡大をやめてフェードだけにする */
   .digit-in,
-  .countdown-final-num.final-in,
   .countdown {
+    animation-name: fade-in;
+  }
+
+  .time-pop {
+    animation: none;
+  }
+
+  .layout[data-settings="open"] .pane-side {
     animation-name: fade-in;
   }
 

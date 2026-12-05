@@ -1,6 +1,6 @@
-// 自動終了までのカウントダウン表示
-// ・右上のカード：減っていくリング、残り時間（変わった桁だけ下から入る）、終了時刻
-// ・残り5分で「まもなく終了」、残り60秒で中央に大きな秒数を出す
+// 自動終了までのタイマー（状況の下に置くパネル）
+// ・減っていくリング、残り時間（変わった桁だけ下から入る）、終了時刻、進み具合
+// ・残り5分で「まもなく終了」、残り60秒は1秒ごとに数字全体が弾む
 // 動きを減らす設定のときは、CSS 側でフェードだけになる
 
 const SOON_MS = 5 * 60 * 1000;
@@ -21,7 +21,7 @@ export function remainingText(ms) {
 function endText(time) {
   const d = new Date(time);
   const sameDay = d.toDateString() === new Date().toDateString();
-  return `${sameDay ? '' : '明日 '}${d.getHours()}:${pad(d.getMinutes())} に終了`;
+  return `${sameDay ? '' : '明日 '}${d.getHours()}:${pad(d.getMinutes())}`;
 }
 
 // 文字列を1文字ずつの span にして、変わった文字だけアニメーションさせる
@@ -50,9 +50,8 @@ export class Countdown {
     this.label = $('countdown-label');
     this.time = $('countdown-time');
     this.end = $('countdown-end');
-    this.final = $('countdown-final');
-    this.finalNum = $('countdown-final-num');
-    this.lastFinal = null;
+    this.percent = $('countdown-percent');
+    this.lastSecond = null;
   }
 
   // startedAt から endAt までのうち、今どこまで来たか
@@ -60,39 +59,32 @@ export class Countdown {
     const remaining = Math.max(0, endAt - now);
     const total = Math.max(1, endAt - startedAt);
     const phase = remaining <= FINAL_MS ? 'final' : remaining <= SOON_MS ? 'soon' : 'normal';
+    const text = remainingText(remaining);
 
     this.root.hidden = false;
     this.root.dataset.phase = phase;
-    this.label.textContent = phase === 'normal' ? '自動終了まで' : 'まもなく終了';
-    setDigits(this.time, remainingText(remaining));
-    this.time.setAttribute('aria-label', `残り ${remainingText(remaining)}`);
+    this.label.textContent = phase === 'final' ? 'まもなく終了します' : phase === 'soon' ? 'まもなく終了' : '自動終了まで';
+    setDigits(this.time, text);
+    this.time.setAttribute('aria-label', `残り ${text}`);
     this.end.textContent = endText(endAt);
+    this.percent.textContent = `${Math.min(100, Math.floor(((total - remaining) / total) * 100))}%`;
     // リングは残りの割合だけ残す（pathLength=100）
     this.ring.style.strokeDashoffset = String(100 - (remaining / total) * 100);
 
-    // 残り60秒：中央に大きく秒数を出す
-    const seconds = Math.ceil(remaining / 1000);
-    if (phase === 'final' && seconds > 0) {
-      this.final.hidden = false;
-      if (seconds !== this.lastFinal) {
-        this.lastFinal = seconds;
-        this.finalNum.textContent = seconds;
-        // アニメーションをやり直す
-        this.finalNum.classList.remove('final-in');
-        void this.finalNum.offsetWidth;
-        this.finalNum.classList.add('final-in');
-      }
-    } else {
-      this.final.hidden = true;
-      this.lastFinal = null;
+    // 残り60秒：1秒ごとに数字全体を弾ませる
+    const second = Math.ceil(remaining / 1000);
+    if (phase === 'final' && second !== this.lastSecond) {
+      this.time.classList.remove('time-pop');
+      void this.time.offsetWidth; // アニメーションをやり直す
+      this.time.classList.add('time-pop');
     }
+    this.lastSecond = second;
     return remaining;
   }
 
   hide() {
     this.root.hidden = true;
-    this.final.hidden = true;
-    this.lastFinal = null;
+    this.lastSecond = null;
     delete this.time.dataset.ready;
     this.time.replaceChildren();
   }

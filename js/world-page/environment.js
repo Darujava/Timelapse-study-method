@@ -55,18 +55,28 @@ export class Environment {
     this.setTime('day');
   }
 
+  // ふんわりした雲：なめらかな球をいくつも重ね、縁を少し透かす
   makeClouds() {
     const g = new THREE.Group();
     const r = rng(7);
-    const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
+    this.cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, transparent: true, opacity: 0.9, emissive: '#ffffff', emissiveIntensity: 0.12 });
+    const sphere = new THREE.SphereGeometry(1, 20, 14);
     for (let i = 0; i < 9; i++) {
       const cloud = new THREE.Group();
-      for (let k = 0; k < 5; k++) {
-        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4 + r() * 1.2, 1), material);
-        puff.position.set(k * 1.6 - 3, r() * 0.8, (r() - 0.5) * 1.6);
-        puff.scale.y = 0.7;
+      const count = 7 + Math.floor(r() * 4);
+      for (let k = 0; k < count; k++) {
+        const t = k / (count - 1);
+        const size = 1.3 + Math.sin(t * Math.PI) * 1.4 + r() * 0.5;
+        const puff = new THREE.Mesh(sphere, this.cloudMat);
+        puff.position.set((t - 0.5) * 7 + (r() - 0.5) * 0.8, Math.sin(t * Math.PI) * 0.9 + r() * 0.4, (r() - 0.5) * 2.2);
+        puff.scale.set(size, size * 0.72, size * 0.9);
         cloud.add(puff);
       }
+      // 平らな底
+      const base = new THREE.Mesh(sphere, this.cloudMat);
+      base.scale.set(4.2, 0.7, 1.6);
+      base.position.y = -0.3;
+      cloud.add(base);
       const a = r() * Math.PI * 2;
       const d = 45 + r() * 50;
       cloud.position.set(Math.cos(a) * d, 16 + r() * 10, Math.sin(a) * d);
@@ -104,7 +114,10 @@ export class Environment {
     this.sea.material.color.set(t.sea);
     this.stars.material.opacity = t.stars;
     this.stars.visible = t.stars > 0;
-    this.clouds.children.forEach((c) => c.children.forEach((p) => p.material.color.set(key === 'night' ? '#55627a' : key === 'evening' ? '#f3d2c2' : '#ffffff')));
+    const cloud = { night: ['#4f5c75', '#1e2a40'], evening: ['#f6d6c6', '#f2a080'], morning: ['#fff1e6', '#ffd8bf'], day: ['#ffffff', '#ffffff'] }[key] ?? ['#ffffff', '#ffffff'];
+    this.cloudMat.color.set(cloud[0]);
+    this.cloudMat.emissive.set(cloud[1]);
+    this.cloudMat.emissiveIntensity = key === 'night' ? 0.05 : 0.12;
   }
 
   update(time, moving) {

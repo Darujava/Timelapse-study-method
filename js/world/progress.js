@@ -58,6 +58,7 @@ export class WorldProgress {
     // 以前の形式・はじめての場合は、島のリストの形で保存しておく（読むたびに島の ID が変わらないように）
     if (this.storedVersion() !== 2) localStorage.setItem(KEY, JSON.stringify(this.data));
     this.pendingMs = 0; // まだ保存していない撮影時間
+    this.previewMs = 0; // 集中タイマーの仮の時間（表示だけ。記録するかは終了時に選ぶ）
     this.lastTick = null;
     this.lastSave = Date.now();
     // 動作確認用：?worldMinutes=分 で、育てている島の育ち具合を上書きして表示する
@@ -108,7 +109,7 @@ export class WorldProgress {
   minutesOf(island) {
     if (!island) return 0;
     if (this.debugMinutes !== null && island.id === this.data.active) return this.debugMinutes;
-    const pending = island.id === this.data.active && !isComplete(island) ? this.pendingMs : 0;
+    const pending = island.id === this.data.active && !isComplete(island) ? this.pendingMs + this.previewMs : 0;
     return (island.totalMs + pending) / 60000;
   }
 
@@ -169,6 +170,12 @@ export class WorldProgress {
     if (!this.pendingMs) return;
     const add = this.pendingMs;
     this.pendingMs = 0;
+    this.addMs(add);
+  }
+
+  // 時間を、育てている島（なければ貯金）に足して保存する。完成を超えた分は貯金にする
+  addMs(add) {
+    if (!(add > 0)) return;
     this.update((data) => {
       const island = data.islands.find((i) => i.id === data.active);
       if (!island) {

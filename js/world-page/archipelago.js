@@ -41,11 +41,15 @@ function baseIsland(top = '#86b860') {
 // 雲に包まれた、まだ始めていない島
 function mysteryIsland() {
   const g = baseIsland('#d8cfb8');
-  const cloudMat = mat('#ffffff', { transparent: true, opacity: 0.85, flatShading: true });
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const puff = mesh(new THREE.IcosahedronGeometry(1.8 + (i % 3) * 0.5, 1), cloudMat, Math.cos(a) * 5.2, 0.6 + (i % 2) * 0.6, Math.sin(a) * 5.2);
-    puff.scale.y = 0.6;
+  // ふんわりした雲で島を包む
+  const cloudMat = mat('#ffffff', { transparent: true, opacity: 0.88, roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.12 });
+  const sphere = new THREE.SphereGeometry(1, 20, 14);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const size = 1.6 + (i % 3) * 0.45;
+    const puff = mesh(sphere, cloudMat, Math.cos(a) * 5.3, 0.7 + (i % 2) * 0.5, Math.sin(a) * 5.3);
+    puff.scale.set(size, size * 0.62, size);
+    puff.castShadow = false;
     g.add(puff);
   }
   return g;

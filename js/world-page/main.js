@@ -35,10 +35,21 @@ const el = {
   focusNote: $('focus-note'),
   focusPause: $('focus-pause'),
   focusFinish: $('focus-finish'),
+  focusProgress: $('focus-progress'),
+  focusActions: $('focus-actions'),
+  focusCheckActions: $('focus-check-actions'),
+  focusContinue: $('focus-continue'),
+  focusRollback: $('focus-rollback'),
+  focusSetup: $('focus-setup'),
+  focusTargets: [...document.querySelectorAll('input[name="focus-target"]')],
+  focusChecks: [...document.querySelectorAll('input[name="focus-check"]')],
+  focusDialog: $('focus-dialog'),
+  focusDialogText: $('focus-dialog-text'),
+  focusMinutes: $('focus-minutes'),
 };
 
 const VIEW_KEY = 'timelapse-world-view';
-const view = { time: 'auto', ...readView() };
+const view = { time: 'auto', focusTarget: 0, focusCheck: 60, ...readView() };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const banners = createBanners($('banners'));
 const confirm = createConfirm($('confirm-dialog'));
@@ -355,15 +366,32 @@ function clockText(ms) {
   return `${Math.floor(total / 3600)}:${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+function durationLabel(ms) {
+  return ms < 60000 ? `${Math.round(ms / 1000)}秒` : minutesText(ms / 60000);
+}
+
+function notify(title, body) {
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(title, { body });
+}
+
 let lastFocusRefresh = 0;
 const focus = new FocusTimer({
-  progress,
-  onRecovered: () => banners.show('focus', { html: '<strong>前回の集中タイマーは途中で止まっていました。</strong> 止まった時点までの時間は島に足してあります。再開するか、終了してください。' }),
+  onRecovered: () => banners.show('focus', { html: '<strong>前回の集中タイマーは途中で止まっていました。</strong> 止まった時点で一時停止しています。再開するか、終了して記録を選んでください。' }),
+  onCheck: () => notify('まだ集中していますか？', '5分以内に答えないと、確かめた時点まで戻して一時停止します。'),
+  onTimeout: () => {
+    banners.show('focus', { html: '<strong>答えがなかったので、確かめた時点で一時停止しました。</strong> 離れていた時間は入っていません。' });
+    notify('集中タイマーを一時停止しました', '確かめた時点まで戻しています。');
+  },
+  onTarget: () => {
+    notify('目標時間になりました', 'おつかれさまでした。記録するかを選んでください。');
+    openRecordDialog({ reachedTarget: true });
+  },
   onChange: () => {
+    // 仮の時間を、育てている島の表示に足す（記録するかは終了時に選ぶ）
+    progress.previewMs = focus.countedMs;
     renderFocus();
-    // 育っていく様子を見せる（1秒ごとに島の育ち具合を反映）
     const now = Date.now();
-    if (focus.running && now - lastFocusRefresh > 1000) {
+    if (now - lastFocusRefresh > 1000) {
       lastFocusRefresh = now;
       refresh({ sheet: false });
     }
@@ -375,29 +403,111 @@ function renderFocus() {
   el.focusCard.hidden = !active;
   el.focusButton.hidden = active;
   if (!active) return;
-  el.focusCard.dataset.state = focus.running ? 'running' : 'paused';
-  el.focusLabel.textContent = focus.running ? '集中しています' : '一時停止中';
-  el.focusTime.textContent = clockText(focus.elapsedMs);
+  const checking = focus.checking;
+  const target = focus.targetMs;
+  el.focusCard.dataset.state = checking ? 'check' : focus.running ? 'running' : 'paused';
+  el.focusActions.hidden = checking;
+  el.focusCheckActions.hidden = !checking;
   el.focusPause.textContent = focus.running ? '一時停止' : '再開';
+
+  if (target) {
+    // 目標時間があるときは、残り時間を大きく出す
+    const remaining = Math.max(0, target - focus.elapsedMs);
+    el.focusTime.textContent = clockText(remaining);
+    el.focusProgress.hidden = false;
+    el.focusProgress.value = Math.min(1, focus.elapsedMs / target);
+  } else {
+    el.focusTime.textContent = clockText(focus.elapsedMs);
+    el.focusProgress.hidden = true;
+  }
+
+  if (checking) {
+    el.focusLabel.textContent = 'まだ集中していますか？';
+    el.focusNote.textContent = `あと ${clockText(focus.checkRemainingMs).replace(/^0:/, '')} で、確かめた時点まで戻して一時停止します`;
+    return;
+  }
+  // 目標時間があるときは、数字が残り時間であることを見出しで伝える
+  const state = focus.running ? '集中しています' : '一時停止中';
+  el.focusLabel.textContent = target ? `${state}・残り（目標 ${minutesText(target / 60000)}）` : `${state}・経過`;
   const island = progress.activeIsland;
   el.focusNote.textContent = recordingElsewhere()
-    ? '撮影中のため、撮影の時間として島に足しています'
+    ? '撮影中のため、この時間は撮影のほうで数えています'
     : island && !isComplete(island)
-      ? `「${islandName(progress.islands, island)}」が育っています`
-      : '育てる島がないので、時間を貯金しています';
+      ? `「${islandName(progress.islands, island)}」が育っています（終わるときに記録を選べます）`
+      : '終わるときに記録すると、時間を貯金できます';
 }
 
+// 始める前の設定（目標時間・止め忘れの確認）
 el.focusButton.addEventListener('click', () => {
-  focus.start();
+  for (const r of el.focusTargets) r.checked = Number(r.value) === view.focusTarget;
+  for (const r of el.focusChecks) r.checked = Number(r.value) === view.focusCheck;
+  el.focusSetup.returnValue = 'cancel';
+  el.focusSetup.showModal();
+});
+el.focusSetup.addEventListener('close', () => {
+  if (el.focusSetup.returnValue !== 'start') return;
+  view.focusTarget = Number(el.focusTargets.find((r) => r.checked)?.value ?? 0);
+  view.focusCheck = Number(el.focusChecks.find((r) => r.checked)?.value ?? 0);
+  saveView();
+  if (view.focusCheck && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  focus.start({ targetMin: view.focusTarget, checkEvery: view.focusCheck });
   closeSheet();
   archipelago.flyTo(progress.activeIsland?.id ?? 'placeholder');
 });
+
 el.focusPause.addEventListener('click', () => (focus.running ? focus.pause() : focus.resume()));
+el.focusContinue.addEventListener('click', () => focus.confirmContinue());
+el.focusRollback.addEventListener('click', () => {
+  focus.rollbackToCheck();
+  openRecordDialog();
+});
 el.focusFinish.addEventListener('click', () => {
-  const total = focus.finish();
-  refresh();
-  const label = total < 60000 ? `${Math.round(total / 1000)}秒` : minutesText(total / 60000);
-  banners.show('focus', { kind: 'success', html: `<strong>${escapeHtml(label)}集中しました。</strong> おつかれさまでした。` });
+  focus.pause();
+  openRecordDialog();
+});
+
+if (new URLSearchParams(location.search).has('debug')) window.__focus = focus;
+
+// 記録するか選ぶ
+function openRecordDialog({ reachedTarget = false } = {}) {
+  const counted = focus.countedMs;
+  const elapsed = focus.elapsedMs;
+  const maxMin = Math.ceil(counted / 60000);
+  const parts = [`${reachedTarget ? '目標時間になりました。' : ''}集中した時間は ${durationLabel(elapsed)} です。`];
+  if (elapsed - counted >= 60000) parts.push(`（撮影と重なった ${durationLabel(elapsed - counted)} は、撮影のほうで数えています）`);
+  el.focusDialogText.textContent = parts.join('\n');
+  el.focusMinutes.max = String(maxMin);
+  el.focusMinutes.value = String(Math.floor(counted / 60000));
+  el.focusMinutes.dataset.initial = el.focusMinutes.value;
+  el.focusDialog.returnValue = 'back';
+  el.focusDialog.showModal();
+}
+
+el.focusDialog.addEventListener('close', async () => {
+  const choice = el.focusDialog.returnValue;
+  if (choice === 'record') {
+    // 時間を書き換えていなければ、秒まで含めてそのまま記録する
+    const edited = el.focusMinutes.value !== el.focusMinutes.dataset.initial;
+    const minutes = Math.max(0, Math.min(Number(el.focusMinutes.value) || 0, Number(el.focusMinutes.max)));
+    const ms = edited ? Math.min(minutes * 60000, focus.countedMs) : focus.countedMs;
+    const island = progress.activeIsland;
+    const where = island && !isComplete(island) ? `「${islandName(progress.islands, island)}」に` : '貯金に';
+    progress.previewMs = 0;
+    progress.addMs(ms);
+    focus.reset();
+    refresh();
+    banners.show('focus', { kind: 'success', html: `<strong>${escapeHtml(durationLabel(ms))}を${escapeHtml(where)}記録しました。</strong> おつかれさまでした。` });
+  } else if (choice === 'discard') {
+    if (focus.countedMs >= 5 * 60000) {
+      const ok = await confirm({ heading: '記録しないで終わりますか？', body: `${durationLabel(focus.countedMs)}の集中は、島に足されません。`, okLabel: '記録しない', danger: true });
+      if (!ok) return openRecordDialog();
+    }
+    progress.previewMs = 0;
+    focus.reset();
+    refresh();
+    banners.show('focus', { html: '記録しないで終わりました。' });
+  }
+  // back：一時停止のまま、タイマーに戻る
 });
 
 // ===== 撮影ページからの更新 =====

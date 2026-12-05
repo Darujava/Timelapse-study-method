@@ -15,7 +15,7 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSS = ['css/tokens.css', 'css/controls.css', 'css/style.css']
-MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').glob('*.js')) + ['vendor/mp4-muxer.mjs']
+MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').rglob('*.js')) + ['vendor/mp4-muxer.mjs', 'vendor/three.js']
 
 
 def digest(paths):

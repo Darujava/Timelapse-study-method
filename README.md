@@ -33,6 +33,8 @@ macOSの連係カメラで、iPhoneをMacのWebカメラとして使う使い方
 - 「30分後〜10時間後」または時刻を指定して、自動で撮影を終了できます。撮影中は残り時間のタイマー（減っていくリング、残り時間、終了時刻、進み具合）を出します。表示位置は「状況の下」か「プレビューの上」から選べます。残り5分で「まもなく終了」に変わり、残り60秒は1秒ごとに数字が弾みます。タブ名にも残り時間を表示します。終了したら通知します。
 - 対応ブラウザ（Chrome・Dia など）では、コマを撮る処理を Web Worker（MediaStreamTrackProcessor + OffscreenCanvas）で行い、タブが裏にあっても撮影が遅れにくくしています。撮れなかったコマは理由（合図の遅れ・映像なし・失敗）ごとに数えます。
 - 「写真などに共有」で macOS の共有メニューを開けます。「写真に追加」を選ぶと写真アプリに入ります（Web Share API に対応したブラウザのみ表示）。
+- **勉強の庭（3D）**：撮影した時間の合計で、日本庭園が少しずつ発展する放置ゲーム要素です。芝生（5分）→ 飛び石（15分）→ 池（30分）→ 桜（45分）→ 石灯籠（1時間）→ 鯉（1.5時間）→ 太鼓橋（2時間）→ 竹林（3時間）→ 茶室（4時間）→ 五重塔（6時間）→ 満開の桜（8時間）→ 完成（10時間、蛍が舞う）。Three.js でローポリのジオラマとして描き、30fps までに抑えて、見えていないときは描きません。`?worldMinutes=分` で育ち具合を試せます。
+- ヒントは右下の「?」から開きます。
 - 右上の「設定を隠す」で設定欄を折りたたみ、プレビューを広く使えます（開閉の状態は保存）。
 - 撮影中は Screen Wake Lock で画面のスリープを防ぎます。
 - カメラが切れたら、3秒ごとにつなぎ直しを試します。
@@ -72,6 +74,7 @@ python3 tools/stamp_version.py
 | `js/app.js` | 撮影画面の操作、カメラ、設定、自動終了 |
 | `js/review.js` | 撮影後の画面（完成イメージ、書き出し、保存、書き出しの設定） |
 | `js/countdown.js` | 自動終了までのカウントダウン表示 |
+| `js/world/` | 勉強の庭（`panel.js` 表示と保存、`stages.js` 発展段階、`world.js` 3D 描画、`garden.js`・`garden-parts.js` 庭の部品） |
 | `js/overlay.js` | 映像に入れる時刻・経過時間とカード |
 | `js/capture-worker.js` | コマを撮る Web Worker |
 | `js/ui.js` | 表示の整形、お知らせ、確認ダイアログ |
@@ -81,4 +84,5 @@ python3 tools/stamp_version.py
 | `js/store.js` | IndexedDB への保存 |
 | `js/timer-worker.js` | タブが裏にあっても遅れにくいタイマー |
 | `tools/stamp_version.py` | CSS・JS の読み込みに版の印を付ける（コミット前に実行） |
+| `vendor/three.js` | [three.js](https://threejs.org) r187 の使う部品だけを esbuild でまとめたもの（MIT License） |
 | `vendor/mp4-muxer.mjs` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) v5.2.2（MIT License） |

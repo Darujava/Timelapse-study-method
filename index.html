@@ -7,28 +7,35 @@
   <meta name="description" content="Webカメラでタイムラプスを撮影し、ブラウザだけでMP4に書き出すツール">
   <title>タイムラプス撮影</title>
   <!-- version:start（tools/stamp_version.py が書き換える） -->
-  <link rel="stylesheet" href="css/tokens.css?v=7b39ed4671">
-  <link rel="stylesheet" href="css/controls.css?v=7b39ed4671">
-  <link rel="stylesheet" href="css/style.css?v=7b39ed4671">
+  <link rel="stylesheet" href="css/tokens.css?v=1c784d519e">
+  <link rel="stylesheet" href="css/controls.css?v=1c784d519e">
+  <link rel="stylesheet" href="css/style.css?v=1c784d519e">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=7b39ed4671",
-      "./js/capture-worker.js": "./js/capture-worker.js?v=7b39ed4671",
-      "./js/countdown.js": "./js/countdown.js?v=7b39ed4671",
-      "./js/exporter.js": "./js/exporter.js?v=7b39ed4671",
-      "./js/overlay.js": "./js/overlay.js?v=7b39ed4671",
-      "./js/recorder.js": "./js/recorder.js?v=7b39ed4671",
-      "./js/review.js": "./js/review.js?v=7b39ed4671",
-      "./js/save.js": "./js/save.js?v=7b39ed4671",
-      "./js/store.js": "./js/store.js?v=7b39ed4671",
-      "./js/timer-worker.js": "./js/timer-worker.js?v=7b39ed4671",
-      "./js/ui.js": "./js/ui.js?v=7b39ed4671",
-      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=7b39ed4671"
+      "./js/app.js": "./js/app.js?v=1c784d519e",
+      "./js/capture-worker.js": "./js/capture-worker.js?v=1c784d519e",
+      "./js/countdown.js": "./js/countdown.js?v=1c784d519e",
+      "./js/exporter.js": "./js/exporter.js?v=1c784d519e",
+      "./js/overlay.js": "./js/overlay.js?v=1c784d519e",
+      "./js/recorder.js": "./js/recorder.js?v=1c784d519e",
+      "./js/review.js": "./js/review.js?v=1c784d519e",
+      "./js/save.js": "./js/save.js?v=1c784d519e",
+      "./js/store.js": "./js/store.js?v=1c784d519e",
+      "./js/timer-worker.js": "./js/timer-worker.js?v=1c784d519e",
+      "./js/ui.js": "./js/ui.js?v=1c784d519e",
+      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=1c784d519e",
+      "./js/world/garden.js": "./js/world/garden.js?v=1c784d519e",
+      "./js/world/panel.js": "./js/world/panel.js?v=1c784d519e",
+      "./js/world/progress.js": "./js/world/progress.js?v=1c784d519e",
+      "./js/world/stages.js": "./js/world/stages.js?v=1c784d519e",
+      "./js/world/world.js": "./js/world/world.js?v=1c784d519e",
+      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=1c784d519e",
+      "./vendor/three.js": "./vendor/three.js?v=1c784d519e"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=7b39ed4671"></script>
+  <script type="module" src="js/app.js?v=1c784d519e"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -149,6 +156,32 @@
           </dl>
         </section>
       </section>
+
+      <!-- 勉強時間で育つワールド -->
+      <section id="world-panel" class="world" aria-labelledby="world-title" hidden>
+        <div class="world-view">
+          <canvas id="world-canvas" class="world-canvas" role="img" aria-label="勉強の庭"></canvas>
+          <p id="world-news" class="chip world-news" hidden></p>
+        </div>
+        <div class="world-info">
+          <div>
+            <h2 id="world-title" class="world-title">勉強の庭</h2>
+            <p id="world-stage" class="world-stage"></p>
+          </div>
+          <dl class="world-meta">
+            <div>
+              <dt>累計の勉強時間</dt>
+              <dd id="world-total">0分</dd>
+            </div>
+            <div>
+              <dt id="world-next-label">次の発展</dt>
+              <dd id="world-next">—</dd>
+            </div>
+          </dl>
+          <progress id="world-progress" max="1" value="0" aria-labelledby="world-next-label"></progress>
+          <p class="field-help">撮影した時間の合計で、庭が少しずつ発展します。</p>
+        </div>
+      </section>
     </div>
 
     <aside id="settings-pane" class="pane pane-side" aria-label="設定">
@@ -235,6 +268,11 @@
           <p class="field-help">自動で終了を設定したときに出る残り時間のタイマーです。撮影中も変えられます。</p>
         </fieldset>
 
+        <label class="check">
+          <input id="world-check" type="checkbox" checked>
+          <span>勉強の庭（3D）を表示する</span>
+        </label>
+
         <!-- 書き出しモードだけの設定 -->
         <label class="check only-review">
           <input id="deflicker-check" type="checkbox" checked>
@@ -271,18 +309,29 @@
         </div>
       </section>
 
-      <details class="card tips only-record">
-        <summary class="tips-summary">iPhoneをMacのカメラにして撮るときのコツ</summary>
-        <ul class="tips-list">
-          <li>iPhoneは三脚などで固定し、充電しながら使ってください。</li>
-          <li>Macのコントロールセンターの「ビデオエフェクト」で、センターフレーム・ポートレート・スタジオ照明をオフにしてください。オンのままだと画角や明るさが動きます。</li>
-          <li>撮影中はこのタブを表示したままにするのがいちばん確実です。</li>
-          <li>ノートのMacは蓋を開けたままにしてください。画面のスリープはこのページが防ぎます。</li>
-          <li>カメラが切れても、つながり直せば撮影は続きます。撮ったコマはブラウザに保存されています。</li>
-        </ul>
-      </details>
     </aside>
   </main>
+
+  <button id="help-button" type="button" class="help-fab" aria-haspopup="dialog" aria-controls="help-dialog" aria-label="ヒントを見る">?</button>
+  <dialog id="help-dialog" class="dialog help-dialog" aria-labelledby="help-title">
+    <h2 id="help-title" class="dialog-title">ヒント</h2>
+    <h3 class="help-heading">iPhoneをMacのカメラにして撮るとき</h3>
+    <ul class="tips-list">
+      <li>iPhoneは三脚などで固定し、充電しながら使ってください。</li>
+      <li>Macのコントロールセンターの「ビデオエフェクト」で、センターフレーム・ポートレート・スタジオ照明をオフにしてください。オンのままだと画角や明るさが動きます。</li>
+      <li>撮影中はこのタブを表示したままにするのがいちばん確実です。</li>
+      <li>ノートのMacは蓋を開けたままにしてください。画面のスリープはこのページが防ぎます。</li>
+      <li>カメラが切れても、つながり直せば撮影は続きます。撮ったコマはブラウザに保存されています。</li>
+    </ul>
+    <h3 class="help-heading">勉強の庭</h3>
+    <ul class="tips-list">
+      <li>撮影した時間の合計で庭が育ちます。芝生、池、桜、鯉、橋、茶室、五重塔…と増えていき、10時間で完成します。</li>
+      <li>育ち具合はこのブラウザに保存されます。</li>
+    </ul>
+    <form method="dialog" class="dialog-actions">
+      <button class="btn btn-filled" value="close">閉じる</button>
+    </form>
+  </dialog>
 
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
     <form method="dialog">

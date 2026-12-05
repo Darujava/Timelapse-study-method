@@ -3,6 +3,7 @@ import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS } from './recorder.j
 import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
+import { WorldPanel } from './world/panel.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +45,9 @@ const el = {
   countdown: $('countdown'),
   stage: document.querySelector('.stage'),
   settingsToggle: $('settings-toggle'),
+  worldCheck: $('world-check'),
+  helpButton: $('help-button'),
+  helpDialog: $('help-dialog'),
   settingsToggleLabel: $('settings-toggle-label'),
   canvas: $('work-canvas'),
 };
@@ -65,6 +69,7 @@ const DEFAULTS = {
   autoStopTime: '23:00',
   timerPlace: 'below',
   settingsOpen: true,
+  world: true,
   deflicker: true,
   clock: true,
   clockPosition: 'bottom-right',
@@ -89,6 +94,7 @@ const recorder = new TimelapseRecorder({
   onAutoStop: () => finishRecording({ auto: true }),
 });
 const countdown = new Countdown();
+const worldPanel = new WorldPanel();
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
@@ -225,6 +231,7 @@ function render() {
   }
 
   if (reviewing) review.update(s);
+  worldPanel.update(recording);
 }
 
 // ===== 画質と縦横比 =====
@@ -502,6 +509,18 @@ for (const radio of el.timerPlaces) {
     placeTimer();
   });
 }
+el.worldCheck.addEventListener('change', () => {
+  settings.world = el.worldCheck.checked;
+  saveSettings();
+  worldPanel.setEnabled(settings.world).then(render);
+});
+el.helpButton.addEventListener('click', () => el.helpDialog.showModal());
+// ダイアログの外側を押したら閉じる
+el.helpDialog.addEventListener('click', (event) => {
+  const r = el.helpDialog.getBoundingClientRect();
+  const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+  if (!inside) el.helpDialog.close();
+});
 el.settingsToggle.addEventListener('click', () => {
   settings.settingsOpen = !settings.settingsOpen;
   saveSettings();
@@ -567,6 +586,8 @@ async function init() {
   for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
   placeTimer();
   applySettingsOpen();
+  el.worldCheck.checked = settings.world;
+  worldPanel.setEnabled(settings.world).then(render);
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     banners.show('support', { kind: 'warning', dismissible: false, html: '<strong>このページではカメラを使えません。</strong> HTTPS で開くか、最新の Chrome か Safari を使ってください。' });

@@ -1,7 +1,7 @@
 // 駅前の島の、街のにぎわい：並木・銅像・街灯・路面電車・バスと車・タクシー・人
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { STATION } from './station-data.js';
-import { S, AVENUE, TRACKS, CROSS, insideIsland, insideBuilding } from './station-parts.js';
+import { S, AVENUE, TRACKS, CROSS, RAIL, RAIL_ANGLE, railSpan, insideIsland, insideBuilding } from './station-parts.js';
 
 const free = (p, margin = 3) => insideIsland(p, 2) && !insideBuilding(p, margin);
 const onRoad = ([x, z]) => (x > AVENUE.x0 - 1 && z > AVENUE.z0 - 1 && z < AVENUE.z1 + 1) || (x > CROSS.x0 - 1 && x < CROSS.x1 + 1);
@@ -29,11 +29,12 @@ function sidewalkSpots(step, inset) {
 // ===== 並木（大通りと南北の道） =====
 export function trees() {
   const r = rng(5);
-  const spots = sidewalkSpots(11, 3);
+  const spots = sidewalkSpots(22, 3);
   // 広場の木も少し
-  for (let i = 0; i < 200 && spots.length < 60; i++) {
+  const max = spots.length + 7;
+  for (let i = 0; i < 200 && spots.length < max; i++) {
     const p = [-75 + r() * 70, -110 + r() * 220];
-    if (inPlaza(p) && free(p, 5) && !onRoad(p)) spots.push(p);
+    if (inPlaza(p) && free(p, 5) && !onRoad(p) && spots.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 14)) spots.push(p);
   }
   const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.2, z * S] }));
   const crowns = [];
@@ -101,6 +102,32 @@ export function trams() {
     tram.userData = { z, dir: i === 0 ? 1 : -1, phase: i * 0.5 };
     g.add(tram);
   });
+  return g;
+}
+
+// 駅の列車：ホームの間の線路を、ゆっくり行き来する（在来線2本と、白い特急）
+export function trains() {
+  const g = group();
+  const looks = [
+    { offset: RAIL.tracks[2], cars: 4, body: '#e9e6df', stripe: '#c8a02a', speed: 0.012, phase: 0 },
+    { offset: RAIL.tracks[3], cars: 3, body: '#e4e1d8', stripe: '#2f7a9a', speed: 0.015, phase: 0.6 },
+    { offset: RAIL.tracks[0], cars: 5, body: '#f4f4f2', stripe: '#1f4f9a', speed: 0.01, phase: 1.2 },
+  ];
+  for (const look of looks) {
+    const span = railSpan(look.offset);
+    if (!span) continue;
+    const train = group(0, 0.1, 0);
+    for (let k = 0; k < look.cars; k++) {
+      const car = vehicle({ length: 19, width: 2.9, height: 3.8, body: look.body, stripe: look.stripe });
+      car.position.x = (k - (look.cars - 1) / 2) * 20 * S;
+      train.add(car);
+    }
+    train.rotation.y = RAIL_ANGLE;
+    const half = (look.cars * 20) / 2;
+    const mid = (span[0] + span[1]) / 2;
+    train.userData = { ...look, range: span[1] - span[0] > half * 2 ? [span[0] + half, span[1] - half] : [mid, mid] };
+    g.add(train);
+  }
   return g;
 }
 

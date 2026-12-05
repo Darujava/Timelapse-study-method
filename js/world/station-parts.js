@@ -153,7 +153,7 @@ export function plaza() {
   // 植え込みの低い木
   const r = rng(21);
   const bushes = [];
-  for (let i = 0; i < 160 && bushes.length < 38; i++) {
+  for (let i = 0; i < 160 && bushes.length < 16; i++) {
     const p = [-70 + r() * 80, -100 + r() * 210];
     if (STATION.plaza && !pointInPolygon(p, STATION.plaza)) continue;
     if (insideBuilding(p, 4) || onRoad(p) || !insideIsland(p, 3)) continue;
@@ -284,8 +284,35 @@ function canopy(b) {
   return g;
 }
 
+// 駅のホーム：低いホームの上に、柱で支えた長い屋根（線路が見えるように箱にしない）
+function platform(b) {
+  const g = group();
+  const top = 6.5 * S * VY;
+  // 屋根はホームの中ほどだけにかけて、両側の線路が上から見えるようにする
+  const [nx, nz] = RAIL.normal;
+  const offs = b.outline.map(([x, z]) => x * nx + z * nz);
+  const mid = (Math.min(...offs) + Math.max(...offs)) / 2;
+  const narrow = b.outline.map(([x, z], i) => {
+    const d = (offs[i] - mid) * 0.45;
+    return [x - (offs[i] - mid - d) * nx, z - (offs[i] - mid - d) * nz];
+  });
+  const roof = mesh(setWindowUV(footprint(narrow, 0.05, top + 0.07)), mat('#c3cbd2', { side: THREE.DoubleSide }));
+  g.add(roof, mesh(footprint(b.outline, 1.1 * S, 0.07), mat('#bdb8ae')));
+  const posts = [];
+  const along = RAIL.dir;
+  const cx = b.outline.reduce((a, p) => a + p[0], 0) / b.outline.length;
+  const cz = b.outline.reduce((a, p) => a + p[1], 0) / b.outline.length;
+  for (let t = -160; t <= 160; t += 9) {
+    const p = [cx + along[0] * t, cz + along[1] * t];
+    if (pointInPolygon(p, narrow) && insideIsland(p, 1)) posts.push({ position: [p[0] * S, 0.07 + top / 2, p[1] * S], scale: [1, top / 0.2, 1] });
+  }
+  g.add(instanced(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6), mat('#9aa0a6'), posts));
+  return g;
+}
+
 function building(b) {
   if (KIND.terminal(b) || KIND.stop(b)) return canopy(b);
+  if (PLATFORM_IDS.includes(b.id)) return platform(b);
   const g = group();
   const glass = KIND.station(b) || b.id === LANDMARK_ID;
   const wall = wallMat(glass ? '#d8dde2' : WALLS[(b.id * 7) % WALLS.length], glass);
@@ -300,6 +327,60 @@ function building(b) {
 
 export function buildingsWhere(test) {
   return group(0, 0, 0, ...STATION.buildings.filter(test).map(building));
+}
+
+// ===== 駅の線路：ホームの間と外側に、ホームと同じ向きで敷く =====
+// dir：線路の向き（北東→南西）、tracks：線路の中心の位置（向きに直交する方向の距離）
+export const PLATFORM_IDS = [98, 130, 120];
+export const RAIL = { dir: [-0.543, 0.84], normal: [0.84, 0.543], tracks: [-125, -118, -101, -85] };
+
+// 線路の中心線のうち、島の中で、広場や建物にかからない区間
+export function railSpan(offset) {
+  const [nx, nz] = RAIL.normal;
+  const [dx, dz] = RAIL.dir;
+  let a = null;
+  let b = null;
+  for (let t = -200; t <= 200; t += 1) {
+    const p = [nx * offset + dx * t, nz * offset + dz * t];
+    const ok = insideIsland(p, 2.5) && !(STATION.plaza && pointInPolygon(p, STATION.plaza));
+    if (ok) {
+      a ??= t;
+      b = t;
+    }
+  }
+  return a === null ? null : [a, b];
+}
+export const railPoint = (offset, t) => [RAIL.normal[0] * offset + RAIL.dir[0] * t, RAIL.normal[1] * offset + RAIL.dir[1] * t];
+export const RAIL_ANGLE = -Math.atan2(RAIL.dir[1], RAIL.dir[0]);
+
+export function railway() {
+  const g = group();
+  const Y = 0.07;
+  const ballast = mat('#8b8378', { flatShading: true });
+  const rail = mat('#a3a9ae', { metalness: 0.6, roughness: 0.35 });
+  const sleepers = [];
+  for (const off of RAIL.tracks) {
+    const span = railSpan(off);
+    if (!span) continue;
+    const [a, b] = span;
+    const mid = railPoint(off, (a + b) / 2);
+    const len = (b - a) * S;
+    const bed = mesh(new THREE.BoxGeometry(len, 0.03, 3.6 * S), ballast, mid[0] * S, Y + 0.015, mid[1] * S);
+    bed.rotation.y = RAIL_ANGLE;
+    g.add(bed);
+    for (const side of [-0.75, 0.75]) {
+      const m = railPoint(off + side, (a + b) / 2);
+      const r = mesh(new THREE.BoxGeometry(len, 0.014, 0.14 * S), rail, m[0] * S, Y + 0.037, m[1] * S);
+      r.rotation.y = RAIL_ANGLE;
+      g.add(r);
+    }
+    for (let t = a; t <= b; t += 1.6) {
+      const p = railPoint(off, t);
+      sleepers.push({ position: [p[0] * S, Y + 0.032, p[1] * S], rotation: [0, RAIL_ANGLE, 0] });
+    }
+  }
+  g.add(instanced(new THREE.BoxGeometry(0.3 * S, 0.01, 2.4 * S), mat('#6e6258'), sleepers));
+  return g;
 }
 
 // 建物の分け方（段階ごと）

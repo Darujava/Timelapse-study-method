@@ -5,7 +5,7 @@ import * as p from './station-parts.js';
 import * as life from './station-life.js';
 
 export default class Station extends StagedWorld {
-  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'station', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'landmark', 'lamps', 'parked'];
+  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'railway', 'station', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'landmark', 'lamps', 'parked'];
 
   constructor(scene) {
     const parts = {
@@ -13,6 +13,7 @@ export default class Station extends StagedWorld {
       roads: p.roads(),
       plaza: p.plaza(),
       tracks: p.tracks(),
+      railway: p.railway(),
       station: p.buildingsWhere(p.KIND.station),
       terminal: p.buildingsWhere(p.KIND.terminal),
       parked: life.terminalVehicles(),
@@ -24,6 +25,7 @@ export default class Station extends StagedWorld {
       landmark: p.buildingsWhere(p.KIND.landmark),
       lamps: life.lamps(),
       trams: life.trams(),
+      trains: life.trains(),
       traffic: life.traffic(),
       people: group(0, 0, 0, life.people()),
       complete: group(),
@@ -48,7 +50,17 @@ export default class Station extends StagedWorld {
     life.LAMP.emissive.set(lit ? '#ffd98a' : '#000000');
     life.LAMP.emissiveIntensity = lit ? 1.2 : 0;
 
-    const { trams, traffic, people } = this.parts;
+    const { trams, trains, traffic, people } = this.parts;
+    // 駅の列車：ホームの端まで行ったら折り返す（端でゆっくりになる）
+    for (const t of trains.children) {
+      const { offset, speed, phase, range } = t.userData;
+      const [a, b] = range;
+      const u = (time * speed + phase) % 2;
+      const k = u < 1 ? u : 2 - u;
+      const eased = (1 - Math.cos(k * Math.PI)) / 2;
+      const pt = p.railPoint(offset, a + (b - a) * eased);
+      t.position.set(pt[0] * p.S, t.position.y, pt[1] * p.S);
+    }
     // 路面電車：端まで行ったら折り返す（電停の近くでゆっくりになる）
     for (const t of trams.children) {
       const [a, b] = t.userData.range;

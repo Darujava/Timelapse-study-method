@@ -4,7 +4,7 @@ import { getWorld } from './worlds.js';
 import * as p from './campus-parts.js';
 
 export default class Campus extends StagedWorld {
-  static staticParts = ['site', 'green', 'ground', 'tennis', 'bikes', 'wingSouth', 'wingMiddle', 'wingNorth', 'corridor', 'hall', 'gym', 'special', 'misc', 'sakura', 'sports'];
+  static staticParts = ['site', 'green', 'ground', 'gate', 'tennis', 'bikes', 'wingSouth', 'wingMiddle', 'wingNorth', 'corridor', 'hall', 'gym', 'special', 'misc', 'sakura', 'sports'];
 
   constructor(scene) {
     const windowMat = p.makeWindowMat();
@@ -12,6 +12,7 @@ export default class Campus extends StagedWorld {
       site: p.site(),
       green: p.green(),
       ground: p.ground(),
+      gate: p.gate(),
       tennis: p.tennis(),
       bikes: p.bikes(),
       wingSouth: p.buildings('wingSouth', windowMat),

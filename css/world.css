@@ -520,6 +520,126 @@ button.wp-pill:hover:not(.wp-pill-primary) {
   opacity: 0.6;
 }
 
+/* ===== 島と図鑑のタブ ===== */
+.wp-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: var(--space-1);
+  border-radius: var(--corner-full);
+  background: var(--md-surface-container-high);
+}
+
+.wp-tab {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--corner-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: var(--type-label-large);
+  cursor: pointer;
+}
+
+.wp-tab[aria-selected="true"] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.wp-tab:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
+/* ===== ワールド図鑑 ===== */
+.wp-worlds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.wp-world {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--corner-medium);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  text-align: left;
+  font: var(--type-label-large);
+  cursor: pointer;
+}
+
+.wp-world:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
+}
+
+.wp-world small {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-world-thumb {
+  display: block;
+  aspect-ratio: 16 / 10;
+  margin-bottom: var(--space-1);
+  border-radius: calc(var(--corner-medium) - var(--space-2));
+  background: var(--md-surface-container-highest) center / cover no-repeat;
+}
+
+/* 未解放のワールドは、画像を少し薄く（鍵の印と文字でも伝える） */
+.wp-world[data-status="locked"] .wp-world-thumb {
+  filter: grayscale(0.6) brightness(0.9);
+}
+
+.wp-world-name {
+  font: var(--type-title-small, 500 0.875rem/1.25rem var(--font-sans));
+}
+
+.wp-badge {
+  justify-self: start;
+  margin-top: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--corner-small);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+  font: var(--type-label-medium);
+}
+
+.wp-badge[data-status="growing"] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.wp-badge[data-status="done"] {
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.wp-preview {
+  overflow: hidden;
+  border-radius: var(--corner-medium);
+  background: var(--md-surface-container-highest);
+  min-height: 160px;
+  touch-action: none;
+}
+
+.wp-preview-canvas {
+  display: block;
+  cursor: grab;
+}
+
+.wp-slider {
+  width: 100%;
+  accent-color: var(--md-primary);
+  min-height: 32px;
+}
+
+.wp-back {
+  justify-self: start;
+  margin-left: calc(var(--space-3) * -1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wp-sheet {
     animation-name: fade-in;

@@ -2,6 +2,7 @@
 import { THREE, mat, mesh, group, jitter } from '../world/kit.js';
 import { getWorld, baseMinutes } from '../world/worlds.js';
 import { Environment } from './environment.js';
+import { baseIsland, buildWorld } from './loaders.js';
 
 // 影は3フレームに1回だけ描き直す（影の計算は重いので）
 const SHADOW_EVERY = 3;
@@ -9,15 +10,6 @@ const SHADOW_EVERY = 3;
 const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
 const MIN_DPR = 0.75;
 const IDLE_ROTATE_MS = 10_000;
-const LOADERS = {
-  garden: () => import('../world/garden.js'),
-  aquarium: () => import('../world/aquarium.js'),
-  botanical: () => import('../world/botanical.js'),
-  harbor: () => import('../world/harbor.js'),
-  snow: () => import('../world/snow.js'),
-  observatory: () => import('../world/observatory.js'),
-  campus: () => import('../world/campus.js'),
-};
 
 // i 番目の島の位置（ひまわりの種の並び方で、外へ広げる）
 export function islandPosition(i) {
@@ -25,18 +17,6 @@ export function islandPosition(i) {
   const a = i * 2.39996;
   const d = 19 * Math.sqrt(i);
   return new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d);
-}
-
-// 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）
-function baseIsland(top = '#86b860') {
-  return group(
-    0,
-    0,
-    0,
-    mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat('#8a6a4a', { flatShading: true }), 0, -0.6, 0),
-    mesh(jitter(new THREE.CylinderGeometry(5.4, 2.6, 2.6, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), 0, -2.5, 0),
-    mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat(top), 0, 0.05, 0),
-  );
 }
 
 // 雲に包まれた、まだ始めていない島
@@ -141,12 +121,7 @@ export class Archipelago {
         this.scene.add(entry.group);
         this.entries.set(island.id, entry);
         this.addHit(entry, island.id);
-        const { default: WorldClass } = await (LOADERS[island.world] ?? LOADERS.garden)();
-        if (WorldClass.needsBase) entry.group.add(baseIsland());
-        const holder = group(0, WorldClass.lift ?? 0, 0);
-        holder.scale.setScalar(WorldClass.scale ?? 1);
-        entry.group.add(holder);
-        entry.world = new WorldClass(holder);
+        entry.world = await buildWorld(island.world, entry.group);
       }
       entry.island = island;
       entry.minutes = baseMinutes(getWorld(island.world), minutesOf(island));

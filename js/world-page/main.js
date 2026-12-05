@@ -1,9 +1,11 @@
 // ワールドページ：群島の表示と、島の情報・新しい島・一覧・バックアップ
 import { Archipelago } from './archipelago.js';
 import { FocusTimer, recordingElsewhere } from './focus.js';
+import { Catalog } from './catalog.js';
+import { WorldPreview } from './preview.js';
 import { timeFromClock } from './environment.js';
 import { WorldProgress, isComplete, STORAGE_KEY } from '../world/progress.js';
-import { getWorld, scaledStages, stageInfo, finishMinutes } from '../world/worlds.js';
+import { WORLDS, getWorld, scaledStages, stageInfo, finishMinutes } from '../world/worlds.js';
 import { minutesText, islandName } from '../world/card.js';
 import { saveFile } from '../save.js';
 import { escapeHtml, fileStamp, createBanners, createConfirm } from '../ui.js';
@@ -58,7 +60,7 @@ const archipelago = new Archipelago(el.canvas, { onSelect: openIsland, reducedMo
 const labels = new Map(); // id → button
 // 動作確認用：?debug で、コンソールから描画の情報を見られるようにする
 if (new URLSearchParams(location.search).has('debug')) window.__archipelago = archipelago;
-let sheetMode = null; // { type: 'island', id } | { type: 'list' }
+let sheetMode = null; // { type: 'island', id } | { type: 'list' } | { type: 'catalog' } | { type: 'world', id }
 
 function readView() {
   try {
@@ -94,8 +96,7 @@ function renderLabels() {
   }
   if (showPlaceholder()) {
     ids.add('placeholder');
-    const startable = progress.startableWorlds.length > 0;
-    upsertLabel('placeholder', startable ? '新しい島を始める' : 'まだ見ぬ島', progress.canStartIsland ? 'ここを押して選ぶ' : startable ? '特別な島を始められます' : '今の島を完成させると現れます', 'mystery');
+    upsertLabel('placeholder', '新しい島を始める', progress.canStartIsland ? 'ここを押して選ぶ' : '特別な島・図鑑を見る', 'mystery');
   }
   for (const [id, label] of labels) {
     if (!ids.has(id)) {
@@ -129,8 +130,9 @@ archipelago.onFrame = () => {
   }
 };
 
+// 新しい島の場所はいつも出しておく（ここから図鑑も見られる）
 function showPlaceholder() {
-  return progress.startableWorlds.length > 0 || Boolean(progress.nextLockedWorld);
+  return true;
 }
 
 // ===== 全体の表示 =====
@@ -150,32 +152,89 @@ function renderSummary() {
 }
 
 // ===== シート =====
+const preview = new WorldPreview();
+const catalog = new Catalog({
+  progress,
+  preview,
+  confirm,
+  banners,
+  onStart: (id) => startIsland(id),
+  onChanged: () => refresh(),
+});
+catalog.onOpenWorld = (id) => openWorld(id);
+
 function openIsland(id) {
   sheetMode = { type: 'island', id };
   archipelago.flyTo(id);
   renderSheet();
 }
 
-function openList() {
-  sheetMode = { type: 'list' };
+function openList(tab = 'list') {
+  sheetMode = { type: tab };
+  renderSheet();
+}
+
+function openWorld(id) {
+  sheetMode = { type: 'world', id };
   renderSheet();
 }
 
 function closeSheet() {
   sheetMode = null;
+  preview.stopLive();
   el.sheet.hidden = true;
   el.listButton.setAttribute('aria-expanded', 'false');
   el.canvas.focus();
 }
 
+async function startIsland(worldId) {
+  const created = progress.startIsland(worldId);
+  await refresh();
+  openIsland(created.id);
+  banners.show('world', { kind: 'success', html: `<strong>「${escapeHtml(getWorld(created.world).name)}」の島を始めました。</strong> 撮影すると育ちます。` });
+}
+
+// 「育てた島」と「ワールド図鑑」の切り替え
+function tabs(current) {
+  const tab = (key, label) => `<button type="button" role="tab" class="wp-tab" aria-selected="${current === key}" data-tab="${key}">${label}</button>`;
+  return `<div class="wp-tabs" role="tablist" aria-label="表示するもの">${tab('list', '育てた島')}${tab('catalog', 'ワールド図鑑')}</div>`;
+}
+
+function bindTabs() {
+  el.sheetBody.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openList(b.dataset.tab)));
+}
+
 function renderSheet() {
   el.sheet.hidden = false;
-  el.listButton.setAttribute('aria-expanded', String(sheetMode.type === 'list'));
+  const listy = ['list', 'catalog', 'world'].includes(sheetMode.type);
+  el.listButton.setAttribute('aria-expanded', String(listy));
+  if (sheetMode.type !== 'world') preview.stopLive();
   if (sheetMode.type === 'list') return renderList();
+  if (sheetMode.type === 'catalog') return renderCatalog();
+  if (sheetMode.type === 'world') return renderWorldSheet(sheetMode.id);
   if (sheetMode.id === 'placeholder') return renderPlaceholder();
   const island = islandById(sheetMode.id);
   if (!island) return closeSheet();
   renderIslandSheet(island);
+}
+
+function renderCatalog() {
+  el.sheetEyebrow.textContent = `${WORLDS.length}のワールド`;
+  el.sheetTitle.textContent = 'ワールド図鑑';
+  const wrap = document.createElement('div');
+  catalog.renderList(wrap);
+  el.sheetBody.innerHTML = tabs('catalog');
+  el.sheetBody.append(...wrap.childNodes);
+  bindTabs();
+}
+
+function renderWorldSheet(id) {
+  const world = getWorld(id);
+  el.sheetEyebrow.textContent = 'ワールド図鑑';
+  el.sheetTitle.textContent = world.name;
+  el.sheetBody.innerHTML = '<button type="button" class="btn btn-text wp-back" data-back>← 図鑑に戻る</button><div data-world-body></div>';
+  el.sheetBody.querySelector('[data-back]').addEventListener('click', () => openList('catalog'));
+  catalog.renderWorld(el.sheetBody.querySelector('[data-world-body]'), id);
 }
 
 function renderIslandSheet(island) {
@@ -219,16 +278,12 @@ function renderIslandSheet(island) {
 
 function renderPlaceholder() {
   el.sheetEyebrow.textContent = 'まだ見ぬ島';
+  el.sheetTitle.textContent = '新しい島を始める';
   const worlds = progress.startableWorlds;
-  const next = progress.nextLockedWorld;
   const bank = progress.data.bankMs;
-  el.sheetTitle.textContent = worlds.length ? '新しい島を始める' : '新しい島';
-  const notes = [];
-  if (!progress.canStartIsland) {
-    notes.push(`今育てている島を完成させると、ほかのワールドも始められます。${next ? `次は「${escapeHtml(next.name)}」の島も選べるようになります。` : ''}`);
-  } else {
-    notes.push(`育てるワールドを選んでください。${bank >= 60000 ? `貯金の ${minutesText(bank / 60000)} は、新しい島にそのまま足されます。` : ''}`);
-  }
+  const note = progress.canStartIsland
+    ? `育てるワールドを選んでください。${bank >= 60000 ? `貯金の ${minutesText(bank / 60000)} は、新しい島にそのまま足されます。` : ''}`
+    : '今育てている島を完成させると、ほかのワールドの島も始められます。特別な島は、いつでも始められます。';
   const cards = worlds
     .map((w) => {
       const count = progress.islands.filter((i) => i.world === w.id).length;
@@ -237,30 +292,26 @@ function renderPlaceholder() {
     })
     .join('');
   el.sheetBody.innerHTML = `
-    <p class="wp-text">${notes.join('')}</p>
+    <p class="wp-text">${note}</p>
     ${cards ? `<div class="wp-cards">${cards}</div>` : ''}
-    ${progress.canStartIsland && next ? `<p class="wp-text">島を完成させるごとに、新しいワールドが選べるようになります（次は「${escapeHtml(next.name)}」）。</p>` : ''}`;
-  el.sheetBody.querySelectorAll('[data-world]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      const created = progress.startIsland(button.dataset.world);
-      await refresh();
-      openIsland(created.id);
-      banners.show('world', { kind: 'success', html: `<strong>「${escapeHtml(getWorld(created.world).name)}」の島を始めました。</strong> 撮影すると育ちます。` });
-    }),
-  );
+    <p class="wp-text">${escapeHtml(catalog.keysText())}</p>
+    <button type="button" class="btn btn-tonal" data-catalog>ワールド図鑑を見る</button>`;
+  el.sheetBody.querySelectorAll('[data-world]').forEach((button) => button.addEventListener('click', () => startIsland(button.dataset.world)));
+  el.sheetBody.querySelector('[data-catalog]').addEventListener('click', () => openList('catalog'));
 }
 
 function renderList() {
   el.sheetEyebrow.textContent = `${progress.islands.length}つの島`;
-  el.sheetTitle.textContent = '育てた島';
+  el.sheetTitle.textContent = '島と図鑑';
   const cards = progress.islands
     .map((island) => {
       const state = island.id === progress.data.active && !isComplete(island) ? 'active' : '';
       return `<button type="button" class="wp-card" data-state="${state}" data-id="${island.id}">${escapeHtml(islandName(progress.islands, island))}<small>${escapeHtml(islandStatus(island))}・${minutesText(progress.minutesOf(island))}</small></button>`;
     })
     .join('');
-  el.sheetBody.innerHTML = `<div class="wp-cards">${cards}</div>`;
+  el.sheetBody.innerHTML = `${tabs('list')}<div class="wp-cards">${cards}</div>`;
   el.sheetBody.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => openIsland(b.dataset.id)));
+  bindTabs();
 }
 
 // ===== 時間帯 =====
@@ -279,7 +330,7 @@ for (const radio of el.times) {
 setInterval(() => view.time === 'auto' && applyTime(), 60_000);
 
 // ===== 操作 =====
-el.listButton.addEventListener('click', () => (sheetMode?.type === 'list' ? closeSheet() : openList()));
+el.listButton.addEventListener('click', () => (['list', 'catalog', 'world'].includes(sheetMode?.type) ? closeSheet() : openList()));
 el.sheetClose.addEventListener('click', closeSheet);
 el.zoomIn.addEventListener('click', () => archipelago.zoom(0.8));
 el.zoomOut.addEventListener('click', () => archipelago.zoom(1.25));

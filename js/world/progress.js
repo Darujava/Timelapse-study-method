@@ -3,7 +3,8 @@
 // ・島は1つのワールド（日本庭園など）の1つ分。同じワールドの島をいくつでも育てられる
 // ・撮影した時間は「育てている島」に貯まる。完成した後や島を選んでいない間の時間は
 //   「貯金」に貯めておき、次に島を始めたときにまとめて足す（勉強時間を無駄にしない）
-// ・島が1つ完成するごとに、次のワールドの島を始められるようになる（UNLOCKS の順）
+// ・島が1つ完成するごとに「鍵」が1つもらえ、好きなワールドを1つ解放できる（図鑑から選ぶ）
+//   最初のワールド（UNLOCKS の先頭）と特別なワールドは、はじめから解放されている
 // ・撮影ページとワールドページの両方が書き込むので、保存のたびに最新を読み直してから足す
 import { WORLDS, UNLOCKS, SPECIALS, getWorld, finishMinutes } from './worlds.js';
 
@@ -16,13 +17,24 @@ function uid() {
 }
 
 function emptyData() {
-  return { version: 2, islands: [], active: null, bankMs: 0 };
+  return { version: 2, islands: [], active: null, bankMs: 0, unlocked: [UNLOCKS[0]] };
+}
+
+// 解放済みのワールドを決める（以前の「順番に解放」の分と、島があるワールドは解放済みにする）
+function withUnlocked(data) {
+  if (Array.isArray(data.unlocked)) return data;
+  const completed = data.islands.filter((i) => islandMinutes(i) >= finishMinutes(getWorld(i.world))).length;
+  const ids = new Set([...UNLOCKS.slice(0, completed + 1), ...data.islands.map((i) => i.world)]);
+  data.unlocked = UNLOCKS.filter((id) => ids.has(id));
+  return data;
 }
 
 // 以前の形式から、島のリストに直す
 export function migrate(raw) {
   if (raw?.version === 2 && Array.isArray(raw.islands)) {
-    return { ...emptyData(), ...raw, islands: raw.islands.filter((i) => WORLDS.some((w) => w.id === i.world)) };
+    const data = { ...emptyData(), ...raw, islands: raw.islands.filter((i) => WORLDS.some((w) => w.id === i.world)) };
+    if (!Array.isArray(raw.unlocked)) delete data.unlocked;
+    return withUnlocked(data);
   }
   const data = emptyData();
   let worlds = raw?.worlds;
@@ -41,7 +53,8 @@ export function migrate(raw) {
     data.islands.push(first);
     data.active = first.id;
   }
-  return data;
+  delete data.unlocked;
+  return withUnlocked(data);
 }
 
 export function islandMinutes(island) {
@@ -117,15 +130,32 @@ export class WorldProgress {
     return this.data.islands.filter(isComplete).length;
   }
 
-  // 始められるワールド（完成した島の数 + 1 個目まで）
-  get unlockedWorlds() {
-    return [...UNLOCKS.slice(0, Math.min(UNLOCKS.length, this.completedCount + 1)), ...SPECIALS].map(getWorld);
+  isUnlocked(id) {
+    return SPECIALS.includes(id) || this.data.unlocked.includes(id);
   }
 
-  // 次に現れるワールド（まだ解放されていないもののうち最初）
-  get nextLockedWorld() {
-    const id = UNLOCKS[this.completedCount + 1];
-    return id ? getWorld(id) : null;
+  // 解放済みのワールド（特別なワールドを含む）
+  get unlockedWorlds() {
+    return [...UNLOCKS.filter((id) => this.data.unlocked.includes(id)), ...SPECIALS].map(getWorld);
+  }
+
+  // まだ解放していないワールド
+  get lockedWorlds() {
+    return UNLOCKS.filter((id) => !this.data.unlocked.includes(id)).map(getWorld);
+  }
+
+  // 使える鍵の数：完成した島の数 + 1（最初のワールドの分）から、解放した数を引く
+  get keys() {
+    return Math.max(0, this.completedCount + 1 - this.data.unlocked.length);
+  }
+
+  // 鍵を1つ使って、ワールドを解放する
+  unlockWorld(id) {
+    if (this.isUnlocked(id)) return;
+    if (this.keys < 1) throw new Error('鍵がありません。島を1つ完成させると、鍵がもらえます');
+    this.update((data) => {
+      if (!data.unlocked.includes(id)) data.unlocked.push(id);
+    });
   }
 
   // 育てている途中の島がなければ、新しい島を始められる

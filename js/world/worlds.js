@@ -139,6 +139,7 @@ export const WORLDS = [
       { at: 0, key: 'site', name: '敷地', note: '撮影すると、ここに学び舎が建っていきます' },
       { at: 5, key: 'green', name: '植え込み', note: '中庭や敷地のまわりに緑が増えました' },
       { at: 15, key: 'ground', name: '運動場', note: '土の運動場ができました' },
+      { at: 22, key: 'gate', name: '校門', note: '駐輪場のそばに校門ができました' },
       { at: 30, key: 'bikes', name: '自転車置き場', note: '自転車置き場ができました' },
       { at: 45, key: 'wingSouth', name: '南の校舎', note: '南の校舎が建ちました' },
       { at: 60, key: 'wingMiddle', name: '中の校舎', note: '中の校舎が建ちました' },

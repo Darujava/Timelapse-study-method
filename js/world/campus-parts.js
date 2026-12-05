@@ -4,6 +4,7 @@ import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js'
 import { CAMPUS } from './campus-data.js';
 
 export const S = 0.045; // 1メートルあたりの長さ
+export const GATE_Z = 26; // 校門の位置（メートル。西の縁、守衛室の少し南）
 const VY = 2.0; // 高さは見やすいよう2倍にする
 
 
@@ -75,7 +76,7 @@ export function green() {
   }
   const r = rng(3);
   const bushes = alongEdge(9, 3)
-    .filter((p) => !insideBuilding(p, 2))
+    .filter((p) => !insideBuilding(p, 2) && !(p[0] < 0 && Math.abs(p[1] - GATE_Z) < 9))
     .map(([x, z]) => ({ position: [x * S, 0.12, z * S], scale: [0.22 + r() * 0.1, 0.16, 0.22 + r() * 0.1], color: r() > 0.5 ? '#4f8a3a' : '#5d9a44' }));
   g.add(instanced(new THREE.SphereGeometry(1, 10, 8), mat('#ffffff'), bushes));
   return g;
@@ -213,9 +214,8 @@ export function sakura() {
   const r = rng(11);
   const site = CAMPUS.site;
   const maxX = Math.max(...site.map((p) => p[0]));
-  const east = alongEdge(8, 3).filter((p) => p[0] > maxX - 12);
-  const others = alongEdge(13, 7).filter((p) => p[0] <= maxX - 12 && !insideBuilding(p, 3) && !insidePitch(p));
-  const spots = [...east, ...others];
+  // 東の縁のうち、大グラウンドの横だけ（体育館の裏とテニスコートの側には植えない）
+  const spots = alongEdge(8, 3).filter((p) => p[0] > maxX - 12 && p[1] >= FIELD.z0 - 2 && p[1] <= FIELD.z1 + 2);
   const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.3, z * S], scale: [1, 1, 1] }));
   const crowns = [];
   spots.forEach(([x, z]) => {
@@ -242,14 +242,55 @@ export function sports() {
     goal.add(net);
     g.add(goal);
   }
-  // バックネット（グラウンドの北西の角）
-  const bx = (FIELD.x0 + 8) * S;
-  const bz = (FIELD.z0 + 8) * S;
+  // バックネット（グラウンドの東側。西のグラウンドの方を向く）
+  const bx = (FIELD.x1 - 7) * S;
+  const bz = ((FIELD.z0 + FIELD.z1) / 2) * S;
   const backstop = group(bx, 0.1, bz);
-  backstop.rotation.y = Math.PI / 4;
+  backstop.rotation.y = Math.PI / 2;
   for (const x of [-0.5, 0, 0.5]) backstop.add(beam([x, 0, 0], [x, 0.75, 0], 0.015, mat('#555b60'), 0.015, 4));
   backstop.add(mesh(new THREE.PlaneGeometry(1.0, 0.7), mat('#4a5560', { transparent: true, opacity: 0.35, side: THREE.DoubleSide }), 0, 0.38, 0));
   g.add(backstop);
+  return g;
+}
+
+// 校門：西の縁、駐輪場と守衛室のそば。門柱・引き戸の門・名札（文字なし）・入口の道
+function westEdgeX(z) {
+  const site = CAMPUS.site;
+  let best = null;
+  for (let i = 0; i < site.length; i++) {
+    const [x1, z1] = site[i];
+    const [x2, z2] = site[(i + 1) % site.length];
+    if ((z1 - z) * (z2 - z) > 0 || z1 === z2) continue;
+    const x = x1 + ((x2 - x1) * (z - z1)) / (z2 - z1);
+    if (best === null || x < best) best = x;
+  }
+  return best ?? Math.min(...site.map((p) => p[0]));
+}
+
+export function gate() {
+  const g = group();
+  const x = westEdgeX(GATE_Z) + 1.5;
+  const half = 6; // 門の幅の半分（メートル）
+  const K = 2.2; // 島の大きさでも見えるよう、門は大きめにする
+  const stone = mat('#c4bcae', { flatShading: true });
+  for (const dz of [-half, half]) {
+    const z = (GATE_Z + dz) * S;
+    g.add(mesh(new THREE.BoxGeometry(1.2 * S * K, 2.2 * S * K, 1.2 * S * K), stone, x * S, 1.1 * S * K, z));
+    g.add(mesh(new THREE.BoxGeometry(1.5 * S * K, 0.25 * S * K, 1.5 * S * K), mat('#9d968a'), x * S, 2.3 * S * K, z));
+  }
+  // 名札（文字は入れない）
+  g.add(mesh(new THREE.BoxGeometry(0.06, 1.0 * S * K, 0.5 * S * K), mat('#f1ece0'), (x - 0.7 * K) * S, 1.3 * S * K, (GATE_Z - half) * S));
+  // 両側に続く塀
+  for (const [z0, z1] of [[GATE_Z - half - 14, GATE_Z - half - 0.8], [GATE_Z + half + 0.8, GATE_Z + half + 14]]) {
+    g.add(mesh(new THREE.BoxGeometry(0.5 * S * K, 1.4 * S * K, (z1 - z0) * S), mat('#d6cfc1'), x * S, 0.7 * S * K, ((z0 + z1) / 2) * S));
+  }
+  // 引き戸の門（開けて、北側の塀に沿わせてある）
+  const bars = [];
+  for (let k = 0; k < 10; k++) bars.push({ position: [(x + 0.8) * S, 0.75 * S * K, (GATE_Z + half + 1.2 + k * 0.9) * S] });
+  g.add(instanced(new THREE.BoxGeometry(0.1 * S * K, 1.5 * S * K, 0.1 * S * K), mat('#4e545b'), bars));
+  g.add(beam([(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 1.2) * S], [(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 9.3) * S], 0.012, mat('#4e545b'), 0.012, 4));
+  // 門から中への道
+  g.add(mesh(new THREE.BoxGeometry(26 * S, 0.02, (half * 2 - 1.5) * S), mat('#a9a49a'), (x + 13) * S, 0.075, GATE_Z * S));
   return g;
 }
 

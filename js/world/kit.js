@@ -143,3 +143,35 @@ export class StagedWorld {
   // eslint-disable-next-line no-unused-vars
   tick(minutes, time, moving) {}
 }
+
+// 島の土台（土・岩・上の面）。top：上の面の色
+export function islandBase({ top = '#86b860', soil = '#8a6a4a', rock = '#6f6259' } = {}) {
+  return group(
+    0,
+    0,
+    0,
+    mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat(soil, { flatShading: true }), 0, -0.6, 0),
+    mesh(jitter(new THREE.CylinderGeometry(5.4, 2.6, 2.6, 18, 3), 0.45, 2), mat(rock, { flatShading: true }), 0, -2.5, 0),
+    mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat(top), 0, 0.05, 0),
+  );
+}
+
+// 三角屋根の家（窓の材質 windowMat を渡すと、夜に明かりをともせる）
+export function house({ w = 1.2, d = 1.0, h = 0.9, wall = '#efe3cf', roof = '#b8503a', windowMat, x = 0, z = 0, rotation = 0, chimney = true }) {
+  const g = group(x, 0, z);
+  g.rotation.y = rotation;
+  g.add(mesh(new THREE.BoxGeometry(w, h, d), mat(wall), 0, h / 2, 0));
+  // 切妻屋根：三角形を家の幅だけ押し出す
+  const span = d / 2 + 0.08;
+  const roofGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-span, 0), new THREE.Vector2(span, 0), new THREE.Vector2(0, d * 0.55)]), { depth: w + 0.12, bevelEnabled: false });
+  roofGeo.translate(0, 0, -(w + 0.12) / 2);
+  roofGeo.rotateY(Math.PI / 2);
+  g.add(mesh(roofGeo, mat(roof, { flatShading: true }), 0, h, 0));
+  const win = windowMat ?? mat('#3a4a5a');
+  for (const sx of [-w * 0.27, w * 0.27]) {
+    g.add(mesh(new THREE.BoxGeometry(0.2, 0.22, 0.02), win, sx, h * 0.62, d / 2 + 0.01));
+  }
+  g.add(mesh(new THREE.BoxGeometry(0.22, 0.38, 0.02), mat('#6b4a32'), 0, 0.19, d / 2 + 0.01));
+  if (chimney) g.add(mesh(new THREE.BoxGeometry(0.14, 0.4, 0.14), mat('#8a7a6a'), w * 0.28, h + d * 0.3, -d * 0.18));
+  return g;
+}

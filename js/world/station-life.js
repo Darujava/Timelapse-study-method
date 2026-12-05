@@ -109,9 +109,9 @@ export function trams() {
 export function trains() {
   const g = group();
   const looks = [
-    { offset: RAIL.tracks[2], cars: 4, body: '#e9e6df', stripe: '#c8a02a', speed: 0.012, phase: 0 },
-    { offset: RAIL.tracks[3], cars: 3, body: '#e4e1d8', stripe: '#2f7a9a', speed: 0.015, phase: 0.6 },
-    { offset: RAIL.tracks[0], cars: 5, body: '#f4f4f2', stripe: '#1f4f9a', speed: 0.01, phase: 1.2 },
+    { offset: RAIL.tracks[1], cars: 4, body: '#e9e6df', stripe: '#c8a02a', speed: 0.012, phase: 0 },
+    { offset: RAIL.tracks[2], cars: 3, body: '#e4e1d8', stripe: '#2f7a9a', speed: 0.015, phase: 0.6 },
+    { offset: RAIL.tracks[0], cars: 4, body: '#f4f4f2', stripe: '#1f4f9a', speed: 0.01, phase: 1.2 },
   ];
   for (const look of looks) {
     const span = railSpan(look.offset);

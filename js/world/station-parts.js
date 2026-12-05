@@ -74,9 +74,14 @@ function pointInPolygon([x, z], poly) {
   return c;
 }
 
+// PLATEAU の形のうち、作り直した駅舎で置きかえるもの（東口の細長い建物と、北西の端の建物）
+export const REPLACED_IDS = [111, 120];
+// 作り直した駅舎の足もと（木や人を置かないように）
+export const EXTRA_FOOTPRINTS = [];
+
 export function insideBuilding(p, margin = 0) {
-  return STATION.buildings.some((b) => {
-    const poly = b.edge ?? b.outline;
+  const polys = STATION.buildings.filter((b) => !REPLACED_IDS.includes(b.id)).map((b) => b.edge ?? b.outline).concat(EXTRA_FOOTPRINTS);
+  return polys.some((poly) => {
     if (!margin) return pointInPolygon(p, poly);
     return [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].some(([dx, dz]) => pointInPolygon([p[0] + dx, p[1] + dz], poly));
   });
@@ -331,24 +336,26 @@ export function buildingsWhere(test) {
 
 // ===== 駅の線路：ホームの間と外側に、ホームと同じ向きで敷く =====
 // dir：線路の向き（北東→南西）、tracks：線路の中心の位置（向きに直交する方向の距離）
-export const PLATFORM_IDS = [98, 130, 120];
-export const RAIL = { dir: [-0.543, 0.84], normal: [0.84, 0.543], tracks: [-125, -118, -101, -85] };
+export const PLATFORM_IDS = [98, 130];
+export const RAIL = { dir: [-0.4934, 0.8699], normal: [0.8699, 0.4934], tracks: [-114.5, -96.5, -79.2] };
 
 // 線路の中心線のうち、島の中で、広場や建物にかからない区間
 export function railSpan(offset) {
   const [nx, nz] = RAIL.normal;
   const [dx, dz] = RAIL.dir;
-  let a = null;
-  let b = null;
-  for (let t = -200; t <= 200; t += 1) {
-    const p = [nx * offset + dx * t, nz * offset + dz * t];
-    const ok = insideIsland(p, 2.5) && !(STATION.plaza && pointInPolygon(p, STATION.plaza));
-    if (ok) {
-      a ??= t;
-      b = t;
+  const blocks = STATION.buildings.filter((b) => KIND.station(b)).map((b) => b.edge ?? b.outline).concat(EXTRA_FOOTPRINTS);
+  const clear = (p) => insideIsland(p, 2.5) && !(STATION.plaza && pointInPolygon(p, STATION.plaza)) && !blocks.some((poly) => [-1.8, 0, 1.8].some((w) => pointInPolygon([p[0] + nx * w, p[1] + nz * w], poly)));
+  let best = null;
+  let start = null;
+  for (let t = -200; t <= 201; t += 1) {
+    const ok = t <= 200 && clear([nx * offset + dx * t, nz * offset + dz * t]);
+    if (ok && start === null) start = t;
+    if (!ok && start !== null) {
+      if (!best || t - 1 - start > best[1] - best[0]) best = [start, t - 1];
+      start = null;
     }
   }
-  return a === null ? null : [a, b];
+  return best;
 }
 export const railPoint = (offset, t) => [RAIL.normal[0] * offset + RAIL.dir[0] * t, RAIL.normal[1] * offset + RAIL.dir[1] * t];
 export const RAIL_ANGLE = -Math.atan2(RAIL.dir[1], RAIL.dir[0]);
@@ -386,12 +393,83 @@ export function railway() {
 // 建物の分け方（段階ごと）
 export const LANDMARK_ID = 87; // 駅前の大型店のビル
 export const KIND = {
-  station: (b) => b.cx < CROSS.x0 && b.id !== 53,
+  station: (b) => b.cx < CROSS.x0 && b.id !== 53 && !REPLACED_IDS.includes(b.id),
   terminal: (b) => b.id === 53,
   stop: (b) => b.top < 5 && b.cz > AVENUE.z0 && b.cz < AVENUE.z1 && b.cx > CROSS.x1,
   landmark: (b) => b.id === LANDMARK_ID,
 };
-const east = (b) => !KIND.station(b) && !KIND.terminal(b) && !KIND.stop(b) && !KIND.landmark(b);
+const east = (b) => !REPLACED_IDS.includes(b.id) && !KIND.station(b) && !KIND.terminal(b) && !KIND.stop(b) && !KIND.landmark(b);
 KIND.low = (b) => east(b) && b.top < 12;
 KIND.mid = (b) => east(b) && b.top >= 12 && b.top < 30;
 KIND.tall = (b) => east(b) && b.top >= 30;
+
+// ===== 駅舎（作り直し）：東口の駅舎と、線路の上をまたぐ連絡通路（橋上駅舎） =====
+// 線路の向き（t）と、それに直交する向き（s）で場所を決める
+const EAST = { s0: -76, s1: -56, t0: 12, t1: 96, h: 15 }; // 東口の駅舎
+const BRIDGE = { s1: -76, t0: 40, t1: 66, y0: 8.5, y1: 15 }; // 線路の上の連絡通路（下を列車が通る）
+const quad = (s0, s1, t0, t1) => [railPoint(s0, t0), railPoint(s1, t0), railPoint(s1, t1), railPoint(s0, t1)];
+// 連絡通路の西の端：島の縁まで
+BRIDGE.s0 = (() => {
+  let s = BRIDGE.s1;
+  while (s > -200 && insideIsland(railPoint(s - 1, (BRIDGE.t0 + BRIDGE.t1) / 2), 1.5)) s -= 1;
+  return s;
+})();
+EXTRA_FOOTPRINTS.push(quad(EAST.s0, EAST.s1, EAST.t0, EAST.t1), quad(EAST.s1, EAST.s1 + 13, 28, 80));
+
+// 線路の向きにそろえた箱（窓の模様つき）
+function railBox(s0, s1, t0, t1, y0, y1, material) {
+  const geo = new THREE.BoxGeometry((t1 - t0) * S, (y1 - y0) * S * VY, (s1 - s0) * S);
+  geo.rotateY(RAIL_ANGLE);
+  const c = railPoint((s0 + s1) / 2, (t0 + t1) / 2);
+  geo.translate(c[0] * S, 0.07 + ((y0 + y1) / 2) * S * VY, c[1] * S);
+  return mesh(setWindowUV(geo), material);
+}
+
+export function stationHouse() {
+  const g = group();
+  const glass = wallMat('#d4dbe1', true);
+  const white = mat('#eef0f1');
+  const [nx, nz] = RAIL.normal;
+  // 東口の駅舎：ガラス張りの大きな建物と、白い屋上
+  g.add(railBox(EAST.s0, EAST.s1, EAST.t0, EAST.t1, 0, EAST.h, glass));
+  g.add(railBox(EAST.s0 - 0.5, EAST.s1 + 0.5, EAST.t0 - 0.5, EAST.t1 + 0.5, EAST.h, EAST.h + 0.8, white));
+  // 連絡通路：線路の上を、駅舎から島の西の縁まで渡る
+  g.add(railBox(BRIDGE.s0, BRIDGE.s1, BRIDGE.t0, BRIDGE.t1, BRIDGE.y0, BRIDGE.y1, glass));
+  g.add(railBox(BRIDGE.s0, BRIDGE.s1, BRIDGE.t0 - 0.4, BRIDGE.t1 + 0.4, BRIDGE.y1, BRIDGE.y1 + 0.6, white));
+  // 連絡通路の柱：ホームの上にだけ立てる（線路の上には立てない）
+  const pillars = [];
+  for (const s of [-105.6, -87.5]) {
+    for (const t of [BRIDGE.t0 + 3, BRIDGE.t1 - 3]) {
+      const p = railPoint(s, t);
+      pillars.push({ position: [p[0] * S, 0.07 + (BRIDGE.y0 / 2) * S * VY, p[1] * S], scale: [1, (BRIDGE.y0 * S * VY) / 0.2, 1] });
+    }
+  }
+  g.add(instanced(new THREE.BoxGeometry(1.4 * S, 0.2, 1.4 * S), white, pillars));
+  // 入口の大きな屋根（広場の側に張り出す）と、それを支える柱
+  const canopyRoof = railBox(EAST.s1, EAST.s1 + 12, 30, 78, 6.2, 6.8, white);
+  canopyRoof.castShadow = true;
+  g.add(canopyRoof);
+  const posts = [];
+  for (let t = 32; t <= 76; t += 11) {
+    const p = railPoint(EAST.s1 + 11, t);
+    posts.push({ position: [p[0] * S, 0.07 + 3.1 * S * VY, p[1] * S], scale: [1, (6.2 * S * VY) / 0.2, 1] });
+  }
+  g.add(instanced(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), mat('#9aa0a6'), posts));
+  // 正面の上の、文字のない大きな看板と時計（広場の方を向く）
+  const face = railPoint(EAST.s1 + 0.35, 54);
+  const signY = 0.07 + 11.6 * S * VY;
+  const sign = mesh(new THREE.BoxGeometry(30 * S, 2.6 * S * VY, 0.1), mat('#f7f7f5'), face[0] * S, signY, face[1] * S);
+  sign.rotation.y = RAIL_ANGLE;
+  g.add(sign);
+  const clock = group(railPoint(EAST.s1 + 0.4, 74)[0] * S, 0.07 + 11.6 * S * VY, railPoint(EAST.s1 + 0.4, 74)[1] * S);
+  clock.rotation.y = Math.atan2(nx, nz);
+  const dial = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 24), mat('#ffffff'));
+  dial.rotation.x = Math.PI / 2;
+  clock.add(dial, mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 24), mat('#3a4048')));
+  const hour = group(0, 0, 0.015, mesh(new THREE.BoxGeometry(0.014, 0.06, 0.008), mat('#222222'), 0, 0.025, 0));
+  const minute = group(0, 0, 0.018, mesh(new THREE.BoxGeometry(0.01, 0.09, 0.008), mat('#222222'), 0, 0.04, 0));
+  clock.add(hour, minute);
+  g.add(clock);
+  g.userData = { hour, minute };
+  return g;
+}

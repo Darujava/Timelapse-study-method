@@ -1,11 +1,11 @@
 // 駅前：勉強時間（分）に合わせて、駅前の街が順に建ち、にぎわっていく（建物の形は PLATEAU を加工）
-import { StagedWorld, ambience, group } from './kit.js';
+import { StagedWorld, ambience, group, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './station-parts.js';
 import * as life from './station-life.js';
 
 export default class Station extends StagedWorld {
-  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'railway', 'station', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'landmark', 'lamps', 'parked'];
+  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'railway', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'landmark', 'lamps', 'parked'];
 
   constructor(scene) {
     const parts = {
@@ -14,7 +14,7 @@ export default class Station extends StagedWorld {
       plaza: p.plaza(),
       tracks: p.tracks(),
       railway: p.railway(),
-      station: p.buildingsWhere(p.KIND.station),
+      station: group(0, 0, 0, p.buildingsWhere(p.KIND.station), p.stationHouse()),
       terminal: p.buildingsWhere(p.KIND.terminal),
       parked: life.terminalVehicles(),
       low: p.buildingsWhere(p.KIND.low),
@@ -31,6 +31,9 @@ export default class Station extends StagedWorld {
       complete: group(),
     };
     super(scene, getWorld('station').stages, parts);
+    // 駅舎は、時計の針だけ残してまとめる
+    this.clock = parts.station.children[1].userData;
+    mergeStatic(parts.station, [this.clock.hour, this.clock.minute]);
     // 乗り物が動けるはんい（大通りは駅前から東へ）
     for (const v of parts.traffic.children) {
       const { lane } = v.userData;
@@ -49,6 +52,11 @@ export default class Station extends StagedWorld {
     p.WINDOW.lit.value = lit ? 1 : 0;
     life.LAMP.emissive.set(lit ? '#ffd98a' : '#000000');
     life.LAMP.emissiveIntensity = lit ? 1.2 : 0;
+
+    // 駅舎の時計は今の時刻を指す
+    const now = new Date();
+    this.clock.hour.rotation.z = -((now.getHours() % 12) / 12 + now.getMinutes() / 720) * Math.PI * 2;
+    this.clock.minute.rotation.z = -(now.getMinutes() / 60) * Math.PI * 2;
 
     const { trams, trains, traffic, people } = this.parts;
     // 駅の列車：ホームの端まで行ったら折り返す（端でゆっくりになる）

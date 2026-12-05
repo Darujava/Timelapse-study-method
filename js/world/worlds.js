@@ -161,6 +161,34 @@ export const WORLDS = [
     ],
   },
   {
+    // 神戸・三宮の駅のまわり（建物・鉄道・道路の形は OpenStreetMap から）
+    id: 'sannomiya',
+    previewScale: 1.15,
+    name: '三宮の街',
+    hours: 20,
+    credit: '建物・鉄道・道路の形と高さ：© OpenStreetMap contributors（ODbL）',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに三宮の街ができていきます' },
+      { at: 8, key: 'roads', name: '道路', note: '大通りと路地ができました' },
+      { at: 14, key: 'areas', name: '広場', note: '駅前に広場ができました' },
+      { at: 20, key: 'jr', name: '高架の線路（銀色の電車）', note: '街を横切る高架の線路ができました' },
+      { at: 35, key: 'hankyu', name: '高架の線路（えんじ色の電車）', note: 'もう1本の高架の線路ができました' },
+      { at: 50, key: 'portliner', name: '新交通の高架', note: '海の方へのびる新交通の高架ができました' },
+      { at: 70, key: 'low', name: '低い建物', note: '低い建物が並びました' },
+      { at: 110, key: 'mid', name: '中くらいのビル', note: '中くらいのビルが建ちました' },
+      { at: 160, key: 'trees', name: '並木', note: '大通りに並木が植えられました' },
+      { at: 200, key: 'tall', name: '高いビル', note: '高いビルが建ちました' },
+      { at: 230, key: 'construction', name: '工事中の新しい駅ビル', note: '高架の駅の前で、新しい駅ビルの工事が始まりました' },
+      { at: 260, key: 'stationBuilding', name: '駅ビル', note: '線路をまたぐ、いちばん高い駅ビルが建ちました' },
+      { at: 320, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
+      { at: 380, key: 'hankyuTrain', name: 'えんじ色の電車', note: 'えんじ色の電車が駅ビルを通り抜けていきます' },
+      { at: 430, key: 'jrTrain', name: '銀色の電車', note: '銀色の電車が行き交うようになりました' },
+      { at: 470, key: 'portTrain', name: '新交通の電車', note: '小さな新交通の電車が走り始めました' },
+      { at: 530, key: 'people', name: '人びと', note: '街に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '三宮の街が完成しました。夜にはビルの窓と街灯に明かりがともります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -191,7 +219,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

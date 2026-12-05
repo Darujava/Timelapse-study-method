@@ -1,11 +1,18 @@
-// 駅前：勉強時間（分）に合わせて、駅前の街が順に建ち、にぎわっていく（建物の形は PLATEAU を加工）
-import { StagedWorld, ambience, group, mergeStatic } from './kit.js';
+// 駅前：勉強時間（分）に合わせて、駅前の街が順に建ち、にぎわっていく
+// 駅舎・新幹線ホーム・ホテル・街のビルの形は PLATEAU の LOD2 を加工したもの
+import { StagedWorld, ambience, group } from './kit.js';
 import { getWorld } from './worlds.js';
+import { STATION } from './station-data.js';
 import * as p from './station-parts.js';
 import * as life from './station-life.js';
 
+// 島の形の中心（データの原点からずれているので、島が真ん中に来るよう動かす）
+const xs = STATION.island.map((q) => q[0]);
+const zs = STATION.island.map((q) => q[1]);
+const CENTER = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+
 export default class Station extends StagedWorld {
-  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'railway', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'landmark', 'lamps', 'parked'];
+  static staticParts = ['site', 'roads', 'plaza', 'tracks', 'yard', 'station', 'terminal', 'low', 'mid', 'trees', 'statue', 'tall', 'hotel', 'landmark', 'lamps', 'parked'];
 
   constructor(scene) {
     const parts = {
@@ -13,8 +20,8 @@ export default class Station extends StagedWorld {
       roads: p.roads(),
       plaza: p.plaza(),
       tracks: p.tracks(),
-      railway: p.railway(),
-      station: group(0, 0, 0, p.buildingsWhere(p.KIND.station), p.stationHouse()),
+      yard: p.yard(),
+      station: p.buildingsWhere(p.KIND.station),
       terminal: p.buildingsWhere(p.KIND.terminal),
       parked: life.terminalVehicles(),
       low: p.buildingsWhere(p.KIND.low),
@@ -22,6 +29,7 @@ export default class Station extends StagedWorld {
       trees: life.trees(),
       statue: life.statue(),
       tall: p.buildingsWhere(p.KIND.tall),
+      hotel: p.buildingsWhere(p.KIND.hotel),
       landmark: p.buildingsWhere(p.KIND.landmark),
       lamps: life.lamps(),
       trams: life.trams(),
@@ -31,9 +39,7 @@ export default class Station extends StagedWorld {
       complete: group(),
     };
     super(scene, getWorld('station').stages, parts);
-    // 駅舎は、時計の針だけ残してまとめる
-    this.clock = parts.station.children[1].userData;
-    mergeStatic(parts.station, [this.clock.hour, this.clock.minute]);
+    this.root.position.set(-CENTER[0] * p.S, 0, -CENTER[1] * p.S);
     // 乗り物が動けるはんい（大通りは駅前から東へ）
     for (const v of parts.traffic.children) {
       const { lane } = v.userData;
@@ -53,22 +59,7 @@ export default class Station extends StagedWorld {
     life.LAMP.emissive.set(lit ? '#ffd98a' : '#000000');
     life.LAMP.emissiveIntensity = lit ? 1.2 : 0;
 
-    // 駅舎の時計は今の時刻を指す
-    const now = new Date();
-    this.clock.hour.rotation.z = -((now.getHours() % 12) / 12 + now.getMinutes() / 720) * Math.PI * 2;
-    this.clock.minute.rotation.z = -(now.getMinutes() / 60) * Math.PI * 2;
-
-    const { trams, trains, traffic, people } = this.parts;
-    // 駅の列車：ホームの端まで行ったら折り返す（端でゆっくりになる）
-    for (const t of trains.children) {
-      const { offset, speed, phase, range } = t.userData;
-      const [a, b] = range;
-      const u = (time * speed + phase) % 2;
-      const k = u < 1 ? u : 2 - u;
-      const eased = (1 - Math.cos(k * Math.PI)) / 2;
-      const pt = p.railPoint(offset, a + (b - a) * eased);
-      t.position.set(pt[0] * p.S, t.position.y, pt[1] * p.S);
-    }
+    const { trams, traffic, people } = this.parts;
     // 路面電車：端まで行ったら折り返す（電停の近くでゆっくりになる）
     for (const t of trams.children) {
       const [a, b] = t.userData.range;
@@ -87,6 +78,7 @@ export default class Station extends StagedWorld {
       if (lane.axis === 'x') v.position.set(s * p.S, v.position.y, lane.at * p.S);
       else v.position.set(lane.at * p.S, v.position.y, s * p.S);
     }
+    life.moveTrains(this.parts.trains, time);
     life.movePeople(people.children[0], time);
   }
 }

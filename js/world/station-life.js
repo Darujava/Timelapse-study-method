@@ -1,7 +1,7 @@
 // 駅前の島の、街のにぎわい：並木・銅像・街灯・路面電車・バスと車・タクシー・人
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { STATION } from './station-data.js';
-import { S, AVENUE, TRACKS, CROSS, RAIL, RAIL_ANGLE, railSpan, insideIsland, insideBuilding } from './station-parts.js';
+import { S, AVENUE, TRACKS, CROSS, YARD_RUNS, insideIsland, insideBuilding } from './station-parts.js';
 
 const free = (p, margin = 3) => insideIsland(p, 2) && !insideBuilding(p, margin);
 const onRoad = ([x, z]) => (x > AVENUE.x0 - 1 && z > AVENUE.z0 - 1 && z < AVENUE.z1 + 1) || (x > CROSS.x0 - 1 && x < CROSS.x1 + 1);
@@ -105,30 +105,61 @@ export function trams() {
   return g;
 }
 
-// 駅の列車：ホームの間の線路を、ゆっくり行き来する（在来線2本と、白い特急）
+// 在来線の列車：カーブした線路にそって、ゆっくり行き来する
+function polyline(points) {
+  const acc = [0];
+  for (let i = 1; i < points.length; i++) acc.push(acc[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const at = (d) => {
+    let i = 1;
+    while (i < acc.length - 1 && acc[i] < d) i++;
+    const k = (d - acc[i - 1]) / (acc[i] - acc[i - 1] || 1);
+    const [x1, z1] = points[i - 1];
+    const [x2, z2] = points[i];
+    return { x: x1 + (x2 - x1) * k, z: z1 + (z2 - z1) * k, angle: -Math.atan2(z2 - z1, x2 - x1) };
+  };
+  return { length: acc[acc.length - 1], at };
+}
+
 export function trains() {
   const g = group();
   const looks = [
-    { offset: RAIL.tracks[1], cars: 4, body: '#e9e6df', stripe: '#c8a02a', speed: 0.012, phase: 0 },
-    { offset: RAIL.tracks[2], cars: 3, body: '#e4e1d8', stripe: '#2f7a9a', speed: 0.015, phase: 0.6 },
-    { offset: RAIL.tracks[0], cars: 4, body: '#f4f4f2', stripe: '#1f4f9a', speed: 0.01, phase: 1.2 },
+    { track: 0, cars: 4, body: '#e9e6df', stripe: '#c8a02a', speed: 0.011, phase: 0 },
+    { track: 3, cars: 3, body: '#e4e1d8', stripe: '#2f7a9a', speed: 0.014, phase: 0.7 },
+    { track: 5, cars: 4, body: '#f1ece0', stripe: '#b8432f', speed: 0.009, phase: 1.3 },
   ];
   for (const look of looks) {
-    const span = railSpan(look.offset);
-    if (!span) continue;
-    const train = group(0, 0.1, 0);
+    const runs = YARD_RUNS[look.track] ?? [];
+    const run = runs.reduce((a, b) => (b.length > (a?.length ?? 0) ? b : a), null);
+    if (!run) continue;
+    const path = polyline(run);
+    const half = look.cars * 10;
+    if (path.length < half * 2 + 4) continue;
+    const train = group();
     for (let k = 0; k < look.cars; k++) {
       const car = vehicle({ length: 19, width: 2.9, height: 3.8, body: look.body, stripe: look.stripe });
-      car.position.x = (k - (look.cars - 1) / 2) * 20 * S;
+      car.position.y = 0.1;
+      car.userData.offset = (k - (look.cars - 1) / 2) * 20;
       train.add(car);
     }
-    train.rotation.y = RAIL_ANGLE;
-    const half = (look.cars * 20) / 2;
-    const mid = (span[0] + span[1]) / 2;
-    train.userData = { ...look, range: span[1] - span[0] > half * 2 ? [span[0] + half, span[1] - half] : [mid, mid] };
+    train.userData = { ...look, path, range: [half + 2, path.length - half - 2] };
     g.add(train);
   }
   return g;
+}
+
+export function moveTrains(g, time) {
+  for (const t of g.children) {
+    const { path, range, speed, phase } = t.userData;
+    const u = (time * speed + phase) % 2;
+    const k = u < 1 ? u : 2 - u;
+    const center = range[0] + (range[1] - range[0]) * ((1 - Math.cos(k * Math.PI)) / 2);
+    for (const car of t.children) {
+      const p = path.at(center + car.userData.offset);
+      car.position.x = p.x * S;
+      car.position.z = p.z * S;
+      car.rotation.y = p.angle;
+    }
+  }
 }
 
 // バスと車：道を流れていく（左側通行）

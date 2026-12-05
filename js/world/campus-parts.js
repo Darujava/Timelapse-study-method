@@ -81,48 +81,78 @@ export function green() {
   return g;
 }
 
-// グラウンド：土の面、陸上トラック、白線
-const FIELD = { x: 100, z: -42, w: 74, l: 128 };
+// 運動場：実際の形の、土のグラウンド（大グラウンドと北グラウンド）
+const PITCH = CAMPUS.pitches ?? {};
+function bbox(poly) {
+  const xs = poly.map((p) => p[0]);
+  const zs = poly.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+}
+const FIELD = PITCH.ground ? bbox(PITCH.ground) : { x0: 40, x1: 140, z0: -75, z1: 25 };
+
 export function ground() {
   const g = group();
-  const { x, z, w, l } = FIELD;
-  g.add(mesh(new THREE.BoxGeometry((w + 8) * S, 0.03, (l + 10) * S), mat('#c9a878'), x * S, 0.075, z * S));
-  // トラック（直線と半円をつないだ形）
-  const r = (w / 2) * S;
-  const straight = (l - w) * S;
-  const stadium = (inset) => {
-    const s = new THREE.Shape();
-    const rr = r - inset;
-    s.absarc(0, straight / 2, rr, 0, Math.PI, false);
-    s.absarc(0, -straight / 2, rr, Math.PI, Math.PI * 2, false);
-    s.closePath();
-    return s;
-  };
-  const outer = stadium(0);
-  outer.holes.push(stadium(0.42));
-  const track = mesh(new THREE.ShapeGeometry(outer, 24), mat('#b85a42'), x * S, 0.095, z * S);
-  track.rotation.x = -Math.PI / 2;
-  g.add(track);
-  const field = mesh(new THREE.ShapeGeometry(stadium(0.42), 24), mat('#86b860'), x * S, 0.094, z * S);
-  field.rotation.x = -Math.PI / 2;
-  g.add(field);
-  // レーンの白線
-  for (const inset of [0.14, 0.28]) {
-    const line = new THREE.Shape();
-    const rr = r - inset;
-    line.absarc(0, straight / 2, rr, 0, Math.PI, false);
-    line.absarc(0, -straight / 2, rr, Math.PI, Math.PI * 2, false);
-    line.closePath();
-    line.holes.push((() => {
-      const h = new THREE.Shape();
-      h.absarc(0, straight / 2, rr - 0.015, 0, Math.PI, false);
-      h.absarc(0, -straight / 2, rr - 0.015, Math.PI, Math.PI * 2, false);
-      h.closePath();
-      return h;
-    })());
-    const m = mesh(new THREE.ShapeGeometry(line, 24), mat('#f4f1ea'), x * S, 0.1, z * S);
-    m.rotation.x = -Math.PI / 2;
-    g.add(m);
+  const dirt = mat('#c9a878');
+  for (const key of ['ground', 'northGround']) {
+    if (!PITCH[key]) continue;
+    g.add(mesh(footprint(PITCH[key], 0.03, 0.06), dirt));
+    // 縁の白い線
+    const poly = PITCH[key];
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, z1] = poly[i];
+      const [x2, z2] = poly[(i + 1) % poly.length];
+      g.add(beam([x1 * S, 0.1, z1 * S], [x2 * S, 0.1, z2 * S], 0.008, mat('#efe9dc'), 0.008, 3));
+    }
+  }
+  return g;
+}
+
+// テニスコート：細長い敷地に6面を並べ、ネットとフェンスで囲む
+export function tennis() {
+  const g = group();
+  const poly = PITCH.tennis;
+  if (!poly) return g;
+  g.add(mesh(footprint(poly, 0.03, 0.06), mat('#4f8a62')));
+  // 長い方向（u）と、それに直交する方向（v）
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const left = mid(poly[0], poly[1]);
+  const right = mid(poly[2], poly[3]);
+  const angle = Math.atan2(right[1] - left[1], right[0] - left[0]);
+  const count = 6;
+  const white = mat('#f4f4ee');
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const cx = (left[0] + (right[0] - left[0]) * t) * S;
+    const cz = (left[1] + (right[1] - left[1]) * t) * S;
+    const court = group(cx, 0.1, cz);
+    court.rotation.y = -angle;
+    const w = 10.97 * S;
+    const l = 23.77 * S;
+    // コートの白線（外枠とサービスライン）
+    for (const [x, z, sx, sz] of [[0, -l / 2, w, 0.01], [0, l / 2, w, 0.01], [-w / 2, 0, 0.01, l], [w / 2, 0, 0.01, l], [0, -l * 0.27, w, 0.01], [0, l * 0.27, w, 0.01], [0, 0, 0.01, l * 0.54]]) {
+      court.add(mesh(new THREE.BoxGeometry(sx, 0.004, sz), white, x, 0, z));
+    }
+    // ネット
+    court.add(mesh(new THREE.BoxGeometry(w * 1.15, 0.05, 0.006), mat('#2a2f33', { transparent: true, opacity: 0.7 }), 0, 0.025, 0));
+    for (const x of [-w * 0.58, w * 0.58]) court.add(beam([x, 0, 0], [x, 0.06, 0], 0.006, mat('#2a2f33'), 0.006, 4));
+    g.add(court);
+  }
+  // まわりのフェンス
+  const fence = mat('#3a4a3f', { transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, z1] = poly[i];
+    const [x2, z2] = poly[(i + 1) % poly.length];
+    const len = Math.hypot(x2 - x1, z2 - z1) * S;
+    const panel = mesh(new THREE.PlaneGeometry(len, 0.3), fence, ((x1 + x2) / 2) * S, 0.21, ((z1 + z2) / 2) * S);
+    panel.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    panel.castShadow = false;
+    g.add(panel);
+    for (let k = 0; k <= Math.round(len / 0.5); k++) {
+      const t = k / Math.max(1, Math.round(len / 0.5));
+      const x = (x1 + (x2 - x1) * t) * S;
+      const z = (z1 + (z2 - z1) * t) * S;
+      g.add(beam([x, 0.06, z], [x, 0.36, z], 0.008, mat('#4a5550'), 0.008, 4));
+    }
   }
   return g;
 }
@@ -174,10 +204,18 @@ export function bikes() {
   return g;
 }
 
-// 桜並木：敷地の縁と中庭に
+// 桜並木：敷地の縁にそって。東の縁（運動場のそば）には、すき間なく並べる
+function insidePitch(p) {
+  return Object.values(PITCH).some((poly) => pointInPolygon(p, poly));
+}
+
 export function sakura() {
   const r = rng(11);
-  const spots = alongEdge(13, 7).filter((p) => !insideBuilding(p, 3) && !(Math.abs(p[0] - FIELD.x) < FIELD.w / 2 + 4 && Math.abs(p[1] - FIELD.z) < FIELD.l / 2 + 4));
+  const site = CAMPUS.site;
+  const maxX = Math.max(...site.map((p) => p[0]));
+  const east = alongEdge(8, 3).filter((p) => p[0] > maxX - 12);
+  const others = alongEdge(13, 7).filter((p) => p[0] <= maxX - 12 && !insideBuilding(p, 3) && !insidePitch(p));
+  const spots = [...east, ...others];
   const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.3, z * S], scale: [1, 1, 1] }));
   const crowns = [];
   spots.forEach(([x, z]) => {
@@ -192,9 +230,12 @@ export function sakura() {
 export function sports() {
   const g = group();
   const white = mat('#f2f2f2');
+  const fx = (FIELD.x0 + FIELD.x1) / 2;
+  const fz = (FIELD.z0 + FIELD.z1) / 2;
+  const fl = FIELD.z1 - FIELD.z0;
   for (const dir of [-1, 1]) {
-    const z = (FIELD.z + dir * (FIELD.l / 2 - 16)) * S;
-    const x = FIELD.x * S;
+    const z = (fz + dir * (fl / 2 - 12)) * S;
+    const x = fx * S;
     const goal = group(x, 0.1, z);
     goal.add(beam([-0.33, 0, 0], [-0.33, 0.12, 0], 0.01, white, 0.01, 4), beam([0.33, 0, 0], [0.33, 0.12, 0], 0.01, white, 0.01, 4), beam([-0.33, 0.12, 0], [0.33, 0.12, 0], 0.01, white, 0.01, 4));
     const net = mesh(new THREE.PlaneGeometry(0.66, 0.12), mat('#ffffff', { transparent: true, opacity: 0.35, side: THREE.DoubleSide }), 0, 0.06, dir * 0.06);
@@ -202,8 +243,8 @@ export function sports() {
     g.add(goal);
   }
   // バックネット（グラウンドの北西の角）
-  const bx = (FIELD.x - FIELD.w / 2 + 6) * S;
-  const bz = (FIELD.z - FIELD.l / 2 + 6) * S;
+  const bx = (FIELD.x0 + 8) * S;
+  const bz = (FIELD.z0 + 8) * S;
   const backstop = group(bx, 0.1, bz);
   backstop.rotation.y = Math.PI / 4;
   for (const x of [-0.5, 0, 0.5]) backstop.add(beam([x, 0, 0], [x, 0.75, 0], 0.015, mat('#555b60'), 0.015, 4));

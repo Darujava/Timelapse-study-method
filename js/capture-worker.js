@@ -57,13 +57,13 @@ async function capture({ width, height, quality }) {
   const ctx = canvas.getContext('2d');
   const sw = latest.displayWidth;
   const sh = latest.displayHeight;
-  // 縦横比を保って収める
-  const scale = Math.min(width / sw, height / sh);
-  const dw = sw * scale;
-  const dh = sh * scale;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(latest, (width - dw) / 2, (height - dh) / 2, dw, dh);
+  // 設定した縦横比になるよう、中央を切り取って描く
+  const aspect = width / height;
+  let cw = sw;
+  let ch = sh;
+  if (sw / sh > aspect) cw = sh * aspect;
+  else ch = sw / aspect;
+  ctx.drawImage(latest, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, width, height);
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
   return { ok: true, blob, luma: measureLuma() };
 }

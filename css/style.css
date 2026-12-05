@@ -123,6 +123,11 @@
   display: block;
 }
 
+/* 撮影中のプレビューは、撮れる範囲（設定した縦横比）と同じに見せる */
+#preview {
+  object-fit: cover;
+}
+
 .preview-empty {
   position: absolute;
   inset: 0;

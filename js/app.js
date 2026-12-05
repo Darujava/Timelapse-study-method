@@ -223,9 +223,9 @@ function renderQualityOptions() {
   el.qualityHelp.textContent = hidden.length ? `このカメラは ${max.width}×${max.height} が最大のため、${hidden.map((q) => q.label).join('・')}は選べません。` : '';
 }
 
+// プレビューは設定した縦横比で表示する（撮れる範囲と同じになるよう、はみ出す部分は切る）
 function fitPreviewToVideo() {
-  const { videoWidth, videoHeight } = el.video;
-  if (videoWidth && videoHeight) el.previewFrame.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
+  el.previewFrame.style.aspectRatio = settings.aspect.replace(':', ' / ');
 }
 
 // ===== カメラ =====
@@ -247,8 +247,11 @@ async function startCamera({ silent = false } = {}) {
   const deviceId = el.cameraSelect.value;
   const longEdge = Number(el.qualitySelect.value);
   const ratio = ASPECTS[settings.aspect];
+  // 撮影用に複製したトラックも閉じる。開いたままだと、カメラが前の大きさ・縦横比のまま固定される
   stream?.getTracks().forEach((t) => t.stop());
+  recorder.setTrack(null);
   try {
+    // 縦横比はカメラに「できれば」で頼む。合わない映像が来たら、撮るときに中央を切り取る
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
@@ -379,6 +382,7 @@ async function toggleRecording() {
     await recorder.start({
       outputSeconds: settings.length,
       longEdge: Number(el.qualitySelect.value),
+      aspect: 1 / ASPECTS[settings.aspect],
       initialIntervalMs: DEBUG_INTERVAL,
       autoStopAt: autoStopAt(),
     });
@@ -437,6 +441,7 @@ for (const radio of el.aspectRadios) {
     settings.aspect = radio.value;
     saveSettings();
     renderQualityOptions();
+    fitPreviewToVideo();
     if (stream) startCamera();
   });
 }

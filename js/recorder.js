@@ -26,10 +26,22 @@ function even(n) {
   return Math.max(2, Math.round(n / 2) * 2);
 }
 
-// 映像の縦横比を保ったまま、長辺を longEdge に合わせた偶数サイズを返す
-export function outputSize(videoWidth, videoHeight, longEdge) {
-  const scale = Math.min(1, longEdge / Math.max(videoWidth, videoHeight));
-  return { width: even(videoWidth * scale), height: even(videoHeight * scale) };
+// 映像の中央から、指定の縦横比（aspect = 幅 / 高さ）で切り取る範囲
+export function coverCrop(sw, sh, aspect) {
+  if (sw / sh > aspect) {
+    const cw = sh * aspect;
+    return { sx: (sw - cw) / 2, sy: 0, sw: cw, sh };
+  }
+  const ch = sw / aspect;
+  return { sx: 0, sy: (sh - ch) / 2, sw, sh: ch };
+}
+
+// 切り取った範囲を、長辺 longEdge 以下の偶数サイズにする（拡大はしない）
+export function outputSize(videoWidth, videoHeight, longEdge, aspect = videoWidth / videoHeight) {
+  const crop = coverCrop(videoWidth, videoHeight, aspect);
+  const scale = Math.min(1, longEdge / Math.max(crop.sw, crop.sh));
+  const width = even(crop.sw * scale);
+  return { width, height: even(width / aspect) };
 }
 
 export class TimelapseRecorder {
@@ -113,10 +125,10 @@ export class TimelapseRecorder {
     }
   }
 
-  async start({ outputSeconds, longEdge, initialIntervalMs = INITIAL_INTERVAL_MS, autoStopAt = null }) {
+  async start({ outputSeconds, longEdge, aspect, initialIntervalMs = INITIAL_INTERVAL_MS, autoStopAt = null }) {
     const { videoWidth, videoHeight } = this.video;
     if (!videoWidth || !videoHeight) throw new Error('カメラの映像がまだ届いていません');
-    const { width, height } = outputSize(videoWidth, videoHeight, longEdge);
+    const { width, height } = outputSize(videoWidth, videoHeight, longEdge, aspect);
     const now = Date.now();
     this.session = {
       version: 2,
@@ -283,12 +295,9 @@ export class TimelapseRecorder {
 
     const sw = source.videoWidth ?? source.width;
     const sh = source.videoHeight ?? source.height;
-    const scale = Math.min(width / sw, height / sh);
-    const dw = sw * scale;
-    const dh = sh * scale;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    // 設定した縦横比になるよう、中央を切り取って描く
+    const c = coverCrop(sw, sh, width / height);
+    ctx.drawImage(source, c.sx, c.sy, c.sw, c.sh, 0, 0, width, height);
     bitmap?.close?.();
     return true;
   }

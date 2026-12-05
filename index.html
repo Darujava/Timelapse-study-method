@@ -7,35 +7,41 @@
   <meta name="description" content="Webカメラでタイムラプスを撮影し、ブラウザだけでMP4に書き出すツール">
   <title>タイムラプス撮影</title>
   <!-- version:start（tools/stamp_version.py が書き換える） -->
-  <link rel="stylesheet" href="css/tokens.css?v=1c784d519e">
-  <link rel="stylesheet" href="css/controls.css?v=1c784d519e">
-  <link rel="stylesheet" href="css/style.css?v=1c784d519e">
+  <link rel="stylesheet" href="css/tokens.css?v=0771a726cb">
+  <link rel="stylesheet" href="css/controls.css?v=0771a726cb">
+  <link rel="stylesheet" href="css/style.css?v=0771a726cb">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=1c784d519e",
-      "./js/capture-worker.js": "./js/capture-worker.js?v=1c784d519e",
-      "./js/countdown.js": "./js/countdown.js?v=1c784d519e",
-      "./js/exporter.js": "./js/exporter.js?v=1c784d519e",
-      "./js/overlay.js": "./js/overlay.js?v=1c784d519e",
-      "./js/recorder.js": "./js/recorder.js?v=1c784d519e",
-      "./js/review.js": "./js/review.js?v=1c784d519e",
-      "./js/save.js": "./js/save.js?v=1c784d519e",
-      "./js/store.js": "./js/store.js?v=1c784d519e",
-      "./js/timer-worker.js": "./js/timer-worker.js?v=1c784d519e",
-      "./js/ui.js": "./js/ui.js?v=1c784d519e",
-      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=1c784d519e",
-      "./js/world/garden.js": "./js/world/garden.js?v=1c784d519e",
-      "./js/world/panel.js": "./js/world/panel.js?v=1c784d519e",
-      "./js/world/progress.js": "./js/world/progress.js?v=1c784d519e",
-      "./js/world/stages.js": "./js/world/stages.js?v=1c784d519e",
-      "./js/world/world.js": "./js/world/world.js?v=1c784d519e",
-      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=1c784d519e",
-      "./vendor/three.js": "./vendor/three.js?v=1c784d519e"
+      "./js/app.js": "./js/app.js?v=0771a726cb",
+      "./js/capture-worker.js": "./js/capture-worker.js?v=0771a726cb",
+      "./js/countdown.js": "./js/countdown.js?v=0771a726cb",
+      "./js/exporter.js": "./js/exporter.js?v=0771a726cb",
+      "./js/overlay.js": "./js/overlay.js?v=0771a726cb",
+      "./js/recorder.js": "./js/recorder.js?v=0771a726cb",
+      "./js/review.js": "./js/review.js?v=0771a726cb",
+      "./js/save.js": "./js/save.js?v=0771a726cb",
+      "./js/store.js": "./js/store.js?v=0771a726cb",
+      "./js/timer-worker.js": "./js/timer-worker.js?v=0771a726cb",
+      "./js/ui.js": "./js/ui.js?v=0771a726cb",
+      "./js/world/aquarium-parts.js": "./js/world/aquarium-parts.js?v=0771a726cb",
+      "./js/world/aquarium.js": "./js/world/aquarium.js?v=0771a726cb",
+      "./js/world/botanical-parts.js": "./js/world/botanical-parts.js?v=0771a726cb",
+      "./js/world/botanical.js": "./js/world/botanical.js?v=0771a726cb",
+      "./js/world/garden-buildings.js": "./js/world/garden-buildings.js?v=0771a726cb",
+      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=0771a726cb",
+      "./js/world/garden.js": "./js/world/garden.js?v=0771a726cb",
+      "./js/world/kit.js": "./js/world/kit.js?v=0771a726cb",
+      "./js/world/panel.js": "./js/world/panel.js?v=0771a726cb",
+      "./js/world/progress.js": "./js/world/progress.js?v=0771a726cb",
+      "./js/world/world.js": "./js/world/world.js?v=0771a726cb",
+      "./js/world/worlds.js": "./js/world/worlds.js?v=0771a726cb",
+      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=0771a726cb",
+      "./vendor/three.js": "./vendor/three.js?v=0771a726cb"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=1c784d519e"></script>
+  <script type="module" src="js/app.js?v=0771a726cb"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -160,12 +166,17 @@
       <!-- 勉強時間で育つワールド -->
       <section id="world-panel" class="world" aria-labelledby="world-title" hidden>
         <div class="world-view">
-          <canvas id="world-canvas" class="world-canvas" role="img" aria-label="勉強の庭"></canvas>
+          <canvas id="world-canvas" class="world-canvas" role="img" aria-label="勉強のワールド"></canvas>
           <p id="world-news" class="chip world-news" hidden></p>
         </div>
         <div class="world-info">
+          <div class="segmented segmented-compact" role="radiogroup" aria-label="育てるワールド">
+            <label class="segment"><input type="radio" name="world" value="garden"><span>日本庭園</span></label>
+            <label class="segment"><input type="radio" name="world" value="aquarium"><span>水族館</span></label>
+            <label class="segment"><input type="radio" name="world" value="botanical"><span>植物園</span></label>
+          </div>
           <div>
-            <h2 id="world-title" class="world-title">勉強の庭</h2>
+            <h2 id="world-title" class="world-title">日本庭園</h2>
             <p id="world-stage" class="world-stage"></p>
           </div>
           <dl class="world-meta">
@@ -179,7 +190,7 @@
             </div>
           </dl>
           <progress id="world-progress" max="1" value="0" aria-labelledby="world-next-label"></progress>
-          <p class="field-help">撮影した時間の合計で、庭が少しずつ発展します。</p>
+          <p class="field-help">撮影した時間は、選んでいるワールドに貯まります。ワールドごとに育ち具合が保存されます。</p>
         </div>
       </section>
     </div>
@@ -270,7 +281,7 @@
 
         <label class="check">
           <input id="world-check" type="checkbox" checked>
-          <span>勉強の庭（3D）を表示する</span>
+          <span>勉強のワールド（3D）を表示する</span>
         </label>
 
         <!-- 書き出しモードだけの設定 -->
@@ -323,10 +334,13 @@
       <li>ノートのMacは蓋を開けたままにしてください。画面のスリープはこのページが防ぎます。</li>
       <li>カメラが切れても、つながり直せば撮影は続きます。撮ったコマはブラウザに保存されています。</li>
     </ul>
-    <h3 class="help-heading">勉強の庭</h3>
+    <h3 class="help-heading">勉強のワールド</h3>
     <ul class="tips-list">
-      <li>撮影した時間の合計で庭が育ちます。芝生、池、桜、鯉、橋、茶室、五重塔…と増えていき、10時間で完成します。</li>
-      <li>育ち具合はこのブラウザに保存されます。</li>
+      <li>撮影した時間の合計で、選んだワールドが少しずつ発展します。10時間で完成します。</li>
+      <li>日本庭園：苔、枯山水、池、桜、竹垣、鯉、太鼓橋、松、茶室、五重塔…</li>
+      <li>水族館：水草、サンゴ、小魚の群れ（時間とともに増える）、クマノミ、エイ、クラゲ、ウミガメ、マンタ、ジンベエザメ…</li>
+      <li>植物園：チューリップ、ひまわり、噴水、バラのアーチ、温室、ヤシ、サボテン、蝶…</li>
+      <li>育ち具合はワールドごとに、このブラウザに保存されます。</li>
     </ul>
     <form method="dialog" class="dialog-actions">
       <button class="btn btn-filled" value="close">閉じる</button>

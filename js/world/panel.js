@@ -1,7 +1,7 @@
-// 「勉強の庭」パネル：育ち具合の表示と、3D 表示の読み込み
+// 「勉強のワールド」パネル：ワールドの切り替え、育ち具合の表示、3D 表示の読み込み
 // Three.js は大きいので、表示するときにだけ読み込む
 import { WorldProgress } from './progress.js';
-import { stageInfo } from './stages.js';
+import { WORLDS, getWorld, stageInfo } from './worlds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,20 +16,28 @@ function minutesText(minutes) {
 export class WorldPanel {
   constructor() {
     this.progress = new WorldProgress();
+    if (!WORLDS.some((w) => w.id === this.progress.active)) this.progress.active = WORLDS[0].id;
     this.el = {
       panel: $('world-panel'),
       canvas: $('world-canvas'),
       news: $('world-news'),
+      title: $('world-title'),
       stage: $('world-stage'),
       total: $('world-total'),
       nextLabel: $('world-next-label'),
       next: $('world-next'),
       bar: $('world-progress'),
+      radios: [...document.querySelectorAll('input[name="world"]')],
     };
     this.view = null;
     this.loading = null;
     this.enabled = false;
     this.lastIndex = null;
+
+    for (const radio of this.el.radios) {
+      radio.checked = radio.value === this.progress.active;
+      radio.addEventListener('change', () => this.select(radio.value));
+    }
   }
 
   async setEnabled(enabled) {
@@ -37,9 +45,10 @@ export class WorldPanel {
     this.el.panel.hidden = !enabled;
     if (!enabled || this.view || this.loading) return;
     this.loading = import('./world.js')
-      .then(({ WorldView }) => {
+      .then(async ({ WorldView }) => {
         this.view = new WorldView(this.el.canvas);
         this.view.setMinutes(this.progress.minutes);
+        await this.view.setWorld(this.progress.active);
       })
       .catch((error) => {
         console.warn('3D を表示できません:', error);
@@ -48,20 +57,31 @@ export class WorldPanel {
     await this.loading;
   }
 
+  // ワールドを切り替える（撮影中なら、ここから先の時間はこのワールドに貯まる）
+  select(id) {
+    this.progress.active = id;
+    this.lastIndex = null; // 切り替えた直後は「新しくできました」を出さない
+    this.el.news.hidden = true;
+    this.view?.setWorld(id);
+    this.update(false, { keepTick: true });
+  }
+
   // 撮影中は経過時間を足していき、表示を更新する
-  update(recording) {
-    this.progress.tick(recording);
+  update(recording, { keepTick = false } = {}) {
+    if (!keepTick) this.progress.tick(recording);
     if (!this.enabled) return;
+    const world = getWorld(this.progress.active);
     const minutes = this.progress.minutes;
-    const { index, current, next, progress } = stageInfo(minutes);
+    const { index, current, next, progress } = stageInfo(world.stages, minutes);
     const { el } = this;
 
+    el.title.textContent = world.name;
     el.stage.textContent = `${current.name}　${current.note}`;
     el.total.textContent = minutesText(minutes);
     el.nextLabel.textContent = next ? `次は「${next.name}」` : '発展';
     el.next.textContent = next ? `あと ${minutesText(Math.max(1, next.at - minutes))}` : 'すべて完成';
     el.bar.value = progress;
-    el.canvas.setAttribute('aria-label', `勉強の庭：${current.name}まで発展しています`);
+    el.canvas.setAttribute('aria-label', `${world.name}：${current.name}まで発展しています`);
 
     // 新しく発展したら知らせる（最初の表示では出さない）
     if (this.lastIndex !== null && index > this.lastIndex) {

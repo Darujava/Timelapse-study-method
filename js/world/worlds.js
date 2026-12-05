@@ -1,0 +1,80 @@
+// ワールドの一覧と発展段階（Three.js を読み込まずに使えるよう、ここに分けて置く）
+// at：その段階になる、そのワールドでの累計の勉強時間（分）
+
+export const WORLDS = [
+  {
+    id: 'garden',
+    name: '日本庭園',
+    stages: [
+      { at: 0, key: 'island', name: '更地', note: '撮影すると、ここに庭が育ちます' },
+      { at: 5, key: 'moss', name: '苔と芝', note: '地面に苔と芝が広がりました' },
+      { at: 15, key: 'stones', name: '飛び石', note: '飛び石と景石が置かれました' },
+      { at: 25, key: 'karesansui', name: '枯山水', note: '白砂に波の模様が描かれました' },
+      { at: 35, key: 'pond', name: '池', note: '池ができました' },
+      { at: 45, key: 'sakura', name: '桜の若木', note: '桜の苗が植えられました' },
+      { at: 60, key: 'lantern', name: '石灯籠', note: '石灯籠が立ちました' },
+      { at: 75, key: 'fence', name: '竹垣', note: '竹垣で囲まれました' },
+      { at: 90, key: 'koi', name: '鯉', note: '池に鯉がやってきました' },
+      { at: 120, key: 'bridge', name: '太鼓橋', note: '池に橋がかかりました' },
+      { at: 150, key: 'pine', name: '松', note: '枝ぶりのよい松が育ちました' },
+      { at: 180, key: 'bamboo', name: '竹林', note: '竹林が育ちました' },
+      { at: 240, key: 'teahouse', name: '茶室', note: '茶室とつくばいができました' },
+      { at: 360, key: 'pagoda', name: '五重塔', note: '五重塔が建ちました' },
+      { at: 480, key: 'bloom', name: '満開の桜', note: '桜が満開になりました' },
+      { at: 600, key: 'complete', name: '完成', note: '庭園が完成しました。灯籠に明かりがともります' },
+    ],
+  },
+  {
+    id: 'aquarium',
+    name: '水族館',
+    stages: [
+      { at: 0, key: 'tank', name: '空の水槽', note: '撮影すると、水槽ににぎわいが生まれます' },
+      { at: 5, key: 'water', name: '水と砂', note: '水が張られ、砂が敷かれました' },
+      { at: 15, key: 'plants', name: '水草', note: '水草がゆれています' },
+      { at: 30, key: 'reef', name: '岩とサンゴ', note: '岩とサンゴが置かれました' },
+      { at: 45, key: 'school', name: '小魚の群れ', note: '小魚がやってきました。時間とともに増えていきます' },
+      { at: 60, key: 'clownfish', name: 'クマノミ', note: 'イソギンチャクにクマノミがすみつきました' },
+      { at: 90, key: 'ray', name: 'エイ', note: 'エイが砂の上をすべっています' },
+      { at: 120, key: 'jelly', name: 'クラゲ', note: 'クラゲがただよっています' },
+      { at: 180, key: 'turtle', name: 'ウミガメ', note: 'ウミガメが泳いでいます' },
+      { at: 240, key: 'wreck', name: '沈没船', note: '沈没船が沈んでいます' },
+      { at: 360, key: 'manta', name: 'マンタ', note: 'マンタが舞っています' },
+      { at: 480, key: 'whaleshark', name: 'ジンベエザメ', note: 'ジンベエザメがやってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '大水槽が完成しました。光が差しこみます' },
+    ],
+  },
+  {
+    id: 'botanical',
+    name: '植物園',
+    stages: [
+      { at: 0, key: 'ground', name: '更地', note: '撮影すると、ここに植物園が育ちます' },
+      { at: 5, key: 'beds', name: '花壇', note: '花壇と小道ができました' },
+      { at: 15, key: 'sprouts', name: '芽', note: '花壇から芽が出ました' },
+      { at: 30, key: 'tulips', name: 'チューリップ', note: 'チューリップが咲きました' },
+      { at: 45, key: 'sunflowers', name: 'ひまわり', note: 'ひまわりが伸びています' },
+      { at: 60, key: 'fountain', name: '噴水', note: '噴水ができました' },
+      { at: 90, key: 'arch', name: 'バラのアーチ', note: 'バラのアーチができました' },
+      { at: 120, key: 'frame', name: '温室の骨組み', note: '温室の骨組みが建ちました' },
+      { at: 180, key: 'glass', name: '温室', note: '温室にガラスがはまりました' },
+      { at: 240, key: 'palms', name: 'ヤシ', note: '温室でヤシが育っています' },
+      { at: 360, key: 'cacti', name: 'サボテン', note: 'サボテンと多肉植物が並びました' },
+      { at: 480, key: 'butterflies', name: '蝶', note: '蝶が飛んでいます' },
+      { at: 600, key: 'complete', name: '完成', note: '植物園が完成しました。街灯がともります' },
+    ],
+  },
+];
+
+export function getWorld(id) {
+  return WORLDS.find((w) => w.id === id) ?? WORLDS[0];
+}
+
+export function stageInfo(stages, minutes) {
+  let index = 0;
+  stages.forEach((s, i) => {
+    if (minutes >= s.at) index = i;
+  });
+  const current = stages[index];
+  const next = stages[index + 1] ?? null;
+  const progress = next ? (minutes - current.at) / (next.at - current.at) : 1;
+  return { index, current, next, progress };
+}

@@ -13,6 +13,7 @@ export const LOADERS = {
   sannomiya: () => import('../world/sannomiya.js'),
   expo: () => import('../world/expo.js'),
   kyoto: () => import('../world/kyoto.js'),
+  osaka: () => import('../world/osaka.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）

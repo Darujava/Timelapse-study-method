@@ -239,6 +239,30 @@ export const WORLDS = [
     ],
   },
   {
+    // 大阪の駅前（建物は PLATEAU、道路・鉄道は OpenStreetMap。大屋根は PLATEAU の輪郭と高さに合わせた手作り）
+    id: 'osaka',
+    previewScale: 1.15,
+    name: '大屋根の駅',
+    hours: 25,
+    credit: '建物の形：国土交通省 Project PLATEAU の3D都市モデル（LOD2・LOD1）を加工して作成。道路・鉄道・ホームの形：© OpenStreetMap contributors',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに大きな駅ができていきます' },
+      { at: 8, key: 'roads', name: '道路', note: '大通りができました' },
+      { at: 15, key: 'areas', name: '広場', note: '駅前に広場ができました' },
+      { at: 25, key: 'rails', name: '高架の線路とホーム', note: '高架の線路と、長いホームができました' },
+      { at: 60, key: 'low', name: '低い建物', note: '低い建物が並びました' },
+      { at: 110, key: 'mid', name: '中くらいのビル', note: '中くらいのビルが建ちました' },
+      { at: 160, key: 'trees', name: '並木', note: '大通りに並木が植えられました' },
+      { at: 210, key: 'tall', name: '高いビル', note: 'まわりに高いビルが建ちました' },
+      { at: 270, key: 'gates', name: '北と南のビル', note: '駅をはさむ、北と南の高いビルが建ちました' },
+      { at: 340, key: 'roof', name: '大屋根と空中の広場', note: '線路をまたいで、ガラスの大屋根と空中の広場ができました' },
+      { at: 400, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
+      { at: 450, key: 'trains', name: '電車', note: '銀色とオレンジの電車が行き交うようになりました' },
+      { at: 530, key: 'people', name: '人びと', note: '駅に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '大屋根の駅が完成しました。夜にはビルの窓と街灯に明かりがともります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -269,7 +293,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto', 'osaka'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

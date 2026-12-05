@@ -16,6 +16,7 @@ const LOADERS = {
   harbor: () => import('../world/harbor.js'),
   snow: () => import('../world/snow.js'),
   observatory: () => import('../world/observatory.js'),
+  campus: () => import('../world/campus.js'),
 };
 
 // i 番目の島の位置（ひまわりの種の並び方で、外へ広げる）

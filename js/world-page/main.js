@@ -94,7 +94,8 @@ function renderLabels() {
   }
   if (showPlaceholder()) {
     ids.add('placeholder');
-    upsertLabel('placeholder', progress.canStartIsland ? '新しい島を始める' : 'まだ見ぬ島', progress.canStartIsland ? 'ここを押して選ぶ' : '今の島を完成させると現れます', 'mystery');
+    const startable = progress.startableWorlds.length > 0;
+    upsertLabel('placeholder', startable ? '新しい島を始める' : 'まだ見ぬ島', progress.canStartIsland ? 'ここを押して選ぶ' : startable ? '特別な島を始められます' : '今の島を完成させると現れます', 'mystery');
   }
   for (const [id, label] of labels) {
     if (!ids.has(id)) {
@@ -129,7 +130,7 @@ archipelago.onFrame = () => {
 };
 
 function showPlaceholder() {
-  return progress.canStartIsland || Boolean(progress.nextLockedWorld);
+  return progress.startableWorlds.length > 0 || Boolean(progress.nextLockedWorld);
 }
 
 // ===== 全体の表示 =====
@@ -208,7 +209,8 @@ function renderIslandSheet(island) {
     <progress max="1" value="${Math.min(1, minutes / finish)}" aria-label="完成までの進み具合"></progress>
     ${action}
     <h3 class="wp-eyebrow">発展の段階</h3>
-    <ol class="wp-timeline">${items}</ol>`;
+    <ol class="wp-timeline">${items}</ol>
+    ${world.credit ? `<p class="wp-text wp-credit">${escapeHtml(world.credit)}</p>` : ''}`;
   el.sheetBody.querySelector('[data-action="activate"]')?.addEventListener('click', () => {
     progress.setActive(island.id);
     refresh();
@@ -217,26 +219,27 @@ function renderIslandSheet(island) {
 
 function renderPlaceholder() {
   el.sheetEyebrow.textContent = 'まだ見ぬ島';
-  if (!progress.canStartIsland) {
-    const next = progress.nextLockedWorld;
-    el.sheetTitle.textContent = '新しい島';
-    el.sheetBody.innerHTML = `<p class="wp-text">今育てている島を完成させると、ここに新しい島を始められます。${next ? `次は「${escapeHtml(next.name)}」の島も選べるようになります。` : ''}</p>`;
-    return;
-  }
-  el.sheetTitle.textContent = '新しい島を始める';
+  const worlds = progress.startableWorlds;
+  const next = progress.nextLockedWorld;
   const bank = progress.data.bankMs;
-  const cards = progress.unlockedWorlds
+  el.sheetTitle.textContent = worlds.length ? '新しい島を始める' : '新しい島';
+  const notes = [];
+  if (!progress.canStartIsland) {
+    notes.push(`今育てている島を完成させると、ほかのワールドも始められます。${next ? `次は「${escapeHtml(next.name)}」の島も選べるようになります。` : ''}`);
+  } else {
+    notes.push(`育てるワールドを選んでください。${bank >= 60000 ? `貯金の ${minutesText(bank / 60000)} は、新しい島にそのまま足されます。` : ''}`);
+  }
+  const cards = worlds
     .map((w) => {
       const count = progress.islands.filter((i) => i.world === w.id).length;
-      const sub = `完成まで${minutesText(finishMinutes(w))}${count ? `・${count + 1}つ目の島` : ''}`;
+      const sub = `完成まで${minutesText(finishMinutes(w))}${count ? `・${count + 1}つ目の島` : ''}${w.special ? '・特別な島' : ''}`;
       return `<button type="button" class="wp-card" data-world="${w.id}">${escapeHtml(w.name)}<small>${escapeHtml(sub)}</small></button>`;
     })
     .join('');
-  const next = progress.nextLockedWorld;
   el.sheetBody.innerHTML = `
-    <p class="wp-text">育てるワールドを選んでください。${bank >= 60000 ? `貯金の ${minutesText(bank / 60000)} は、新しい島にそのまま足されます。` : ''}</p>
-    <div class="wp-cards">${cards}</div>
-    ${next ? `<p class="wp-text">島を完成させるごとに、新しいワールドが選べるようになります（次は「${escapeHtml(next.name)}」）。</p>` : ''}`;
+    <p class="wp-text">${notes.join('')}</p>
+    ${cards ? `<div class="wp-cards">${cards}</div>` : ''}
+    ${progress.canStartIsland && next ? `<p class="wp-text">島を完成させるごとに、新しいワールドが選べるようになります（次は「${escapeHtml(next.name)}」）。</p>` : ''}`;
   el.sheetBody.querySelectorAll('[data-world]').forEach((button) =>
     button.addEventListener('click', async () => {
       const created = progress.startIsland(button.dataset.world);

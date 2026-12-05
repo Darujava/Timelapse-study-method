@@ -5,7 +5,7 @@
 //   「貯金」に貯めておき、次に島を始めたときにまとめて足す（勉強時間を無駄にしない）
 // ・島が1つ完成するごとに、次のワールドの島を始められるようになる（UNLOCKS の順）
 // ・撮影ページとワールドページの両方が書き込むので、保存のたびに最新を読み直してから足す
-import { WORLDS, UNLOCKS, getWorld, finishMinutes } from './worlds.js';
+import { WORLDS, UNLOCKS, SPECIALS, getWorld, finishMinutes } from './worlds.js';
 
 const KEY = 'timelapse-world';
 const SAVE_EVERY_MS = 10_000;
@@ -119,7 +119,7 @@ export class WorldProgress {
 
   // 始められるワールド（完成した島の数 + 1 個目まで）
   get unlockedWorlds() {
-    return UNLOCKS.slice(0, Math.min(UNLOCKS.length, this.completedCount + 1)).map(getWorld);
+    return [...UNLOCKS.slice(0, Math.min(UNLOCKS.length, this.completedCount + 1)), ...SPECIALS].map(getWorld);
   }
 
   // 次に現れるワールド（まだ解放されていないもののうち最初）
@@ -133,8 +133,13 @@ export class WorldProgress {
     return !this.data.islands.some((i) => !isComplete(i));
   }
 
+  // 始められるワールド：途中の島がなければ解放済みのすべて、あっても特別なワールドは始められる
+  get startableWorlds() {
+    return this.canStartIsland ? this.unlockedWorlds : SPECIALS.map(getWorld);
+  }
+
   startIsland(worldId) {
-    if (!this.unlockedWorlds.some((w) => w.id === worldId)) throw new Error('まだ始められないワールドです');
+    if (!this.startableWorlds.some((w) => w.id === worldId)) throw new Error('まだ始められないワールドです');
     this.flush();
     let created = null;
     this.update((data) => {

@@ -128,13 +128,40 @@ export const WORLDS = [
       { at: 600, key: 'complete', name: '完成', note: '天文台が完成しました。空に星座が浮かびます' },
     ],
   },
+  {
+    // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
+    id: 'campus',
+    name: '学び舎',
+    hours: 15,
+    special: true,
+    credit: '建物の形：国土交通省 Project PLATEAU の3D都市モデルを加工して作成',
+    stages: [
+      { at: 0, key: 'site', name: '敷地', note: '撮影すると、ここに学び舎が建っていきます' },
+      { at: 5, key: 'green', name: '植え込み', note: '中庭や敷地のまわりに緑が増えました' },
+      { at: 15, key: 'ground', name: 'グラウンド', note: 'グラウンドとトラックができました' },
+      { at: 30, key: 'bikes', name: '自転車置き場', note: '自転車置き場ができました' },
+      { at: 45, key: 'wingSouth', name: '南の校舎', note: '南の校舎が建ちました' },
+      { at: 60, key: 'wingMiddle', name: '中の校舎', note: '中の校舎が建ちました' },
+      { at: 90, key: 'wingNorth', name: '北の校舎', note: 'いちばん大きな北の校舎が建ちました' },
+      { at: 120, key: 'corridor', name: '渡り廊下', note: '校舎が渡り廊下でつながりました' },
+      { at: 180, key: 'hall', name: '講堂と特別棟', note: '講堂と特別棟が建ちました' },
+      { at: 240, key: 'gym', name: '体育館', note: '体育館が建ちました' },
+      { at: 300, key: 'special', name: '特別教室', note: '特別教室の棟が建ちました' },
+      { at: 360, key: 'misc', name: '部室と倉庫', note: '部室や倉庫ができました' },
+      { at: 420, key: 'sakura', name: '桜並木', note: '桜並木が咲きました' },
+      { at: 480, key: 'sports', name: 'ゴールとバックネット', note: 'グラウンドに部活の道具がそろいました' },
+      { at: 600, key: 'complete', name: '完成', note: '学び舎が完成しました。時計が今の時刻を指し、夜には窓に明かりがともります' },
+    ],
+  },
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
 const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
-  WORLDS.map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
+  WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );
+// 順番に関係なく、最初から選べる特別なワールド
+export const SPECIALS = WORLDS.filter((w) => w.special).map((w) => w.id);
 
 // 完成までの時間（分）
 export function finishMinutes(world) {

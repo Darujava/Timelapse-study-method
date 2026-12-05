@@ -1,5 +1,5 @@
 // 港町：勉強時間（分）に合わせて家並みが増え、港がにぎわう
-import { StagedWorld, mergeStatic } from './kit.js';
+import { StagedWorld, mergeStatic, ambience } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './harbor-parts.js';
 
@@ -66,7 +66,8 @@ export default class Harbor extends StagedWorld {
     lamp.material.emissive.set(lit ? '#ffd770' : '#000000');
     beamMat.opacity = lit ? 0.16 : 0;
     rotor.rotation.y = time * 0.6;
-    this.windowMat.emissive.set(lit ? '#ffbf5a' : '#000000');
-    this.windowMat.emissiveIntensity = lit ? 0.9 : 0;
+    const windows = lit && ambience.night;
+    this.windowMat.emissive.set(windows ? '#ffbf5a' : '#000000');
+    this.windowMat.emissiveIntensity = windows ? 0.9 : 0;
   }
 }

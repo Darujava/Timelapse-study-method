@@ -133,6 +133,9 @@ export function mergeStatic(root, skip = []) {
   }
 }
 
+// いまの時間帯（ワールドページが設定する）。夕方と夜は窓に明かりをともす
+export const ambience = { night: false };
+
 const GROW_SECONDS = 1.6;
 
 // 段階ごとに部品が出てくるワールドの土台。

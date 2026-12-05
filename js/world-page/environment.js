@@ -1,5 +1,5 @@
 // ワールドページの環境：海・空・雲・星と、時間帯（朝・昼・夕・夜）
-import { THREE, rng } from '../world/kit.js';
+import { THREE, rng, ambience } from '../world/kit.js';
 
 export const TIMES = {
   morning: { label: '朝', sky: '#f2d9c4', fog: '#f2d9c4', sea: '#5aa6c4', hemi: 1.15, sun: '#ffd9b0', sunIntensity: 1.9, sunPos: [30, 18, 20], stars: 0 },
@@ -104,6 +104,7 @@ export class Environment {
   setTime(key) {
     const t = TIMES[key] ?? TIMES.day;
     this.time = key;
+    ambience.night = key === 'evening' || key === 'night';
     const sky = new THREE.Color(t.sky);
     this.scene.background = sky;
     this.scene.fog = new THREE.Fog(t.fog, 90, 260);

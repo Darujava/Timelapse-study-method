@@ -7,41 +7,41 @@
   <meta name="description" content="Webカメラでタイムラプスを撮影し、ブラウザだけでMP4に書き出すツール">
   <title>タイムラプス撮影</title>
   <!-- version:start（tools/stamp_version.py が書き換える） -->
-  <link rel="stylesheet" href="css/tokens.css?v=f89081a055">
-  <link rel="stylesheet" href="css/controls.css?v=f89081a055">
-  <link rel="stylesheet" href="css/style.css?v=f89081a055">
+  <link rel="stylesheet" href="css/tokens.css?v=eb9388b420">
+  <link rel="stylesheet" href="css/controls.css?v=eb9388b420">
+  <link rel="stylesheet" href="css/style.css?v=eb9388b420">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=f89081a055",
-      "./js/capture-worker.js": "./js/capture-worker.js?v=f89081a055",
-      "./js/countdown.js": "./js/countdown.js?v=f89081a055",
-      "./js/exporter.js": "./js/exporter.js?v=f89081a055",
-      "./js/overlay.js": "./js/overlay.js?v=f89081a055",
-      "./js/recorder.js": "./js/recorder.js?v=f89081a055",
-      "./js/review.js": "./js/review.js?v=f89081a055",
-      "./js/save.js": "./js/save.js?v=f89081a055",
-      "./js/store.js": "./js/store.js?v=f89081a055",
-      "./js/timer-worker.js": "./js/timer-worker.js?v=f89081a055",
-      "./js/ui.js": "./js/ui.js?v=f89081a055",
-      "./js/world/aquarium-parts.js": "./js/world/aquarium-parts.js?v=f89081a055",
-      "./js/world/aquarium.js": "./js/world/aquarium.js?v=f89081a055",
-      "./js/world/botanical-parts.js": "./js/world/botanical-parts.js?v=f89081a055",
-      "./js/world/botanical.js": "./js/world/botanical.js?v=f89081a055",
-      "./js/world/garden-buildings.js": "./js/world/garden-buildings.js?v=f89081a055",
-      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=f89081a055",
-      "./js/world/garden.js": "./js/world/garden.js?v=f89081a055",
-      "./js/world/kit.js": "./js/world/kit.js?v=f89081a055",
-      "./js/world/panel.js": "./js/world/panel.js?v=f89081a055",
-      "./js/world/progress.js": "./js/world/progress.js?v=f89081a055",
-      "./js/world/world.js": "./js/world/world.js?v=f89081a055",
-      "./js/world/worlds.js": "./js/world/worlds.js?v=f89081a055",
-      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=f89081a055",
-      "./vendor/three.js": "./vendor/three.js?v=f89081a055"
+      "./js/app.js": "./js/app.js?v=eb9388b420",
+      "./js/capture-worker.js": "./js/capture-worker.js?v=eb9388b420",
+      "./js/countdown.js": "./js/countdown.js?v=eb9388b420",
+      "./js/exporter.js": "./js/exporter.js?v=eb9388b420",
+      "./js/overlay.js": "./js/overlay.js?v=eb9388b420",
+      "./js/recorder.js": "./js/recorder.js?v=eb9388b420",
+      "./js/review.js": "./js/review.js?v=eb9388b420",
+      "./js/save.js": "./js/save.js?v=eb9388b420",
+      "./js/store.js": "./js/store.js?v=eb9388b420",
+      "./js/timer-worker.js": "./js/timer-worker.js?v=eb9388b420",
+      "./js/ui.js": "./js/ui.js?v=eb9388b420",
+      "./js/world/aquarium-parts.js": "./js/world/aquarium-parts.js?v=eb9388b420",
+      "./js/world/aquarium.js": "./js/world/aquarium.js?v=eb9388b420",
+      "./js/world/botanical-parts.js": "./js/world/botanical-parts.js?v=eb9388b420",
+      "./js/world/botanical.js": "./js/world/botanical.js?v=eb9388b420",
+      "./js/world/garden-buildings.js": "./js/world/garden-buildings.js?v=eb9388b420",
+      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=eb9388b420",
+      "./js/world/garden.js": "./js/world/garden.js?v=eb9388b420",
+      "./js/world/kit.js": "./js/world/kit.js?v=eb9388b420",
+      "./js/world/panel.js": "./js/world/panel.js?v=eb9388b420",
+      "./js/world/progress.js": "./js/world/progress.js?v=eb9388b420",
+      "./js/world/world.js": "./js/world/world.js?v=eb9388b420",
+      "./js/world/worlds.js": "./js/world/worlds.js?v=eb9388b420",
+      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=eb9388b420",
+      "./vendor/three.js": "./vendor/three.js?v=eb9388b420"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=f89081a055"></script>
+  <script type="module" src="js/app.js?v=eb9388b420"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -199,6 +199,11 @@
             </div>
           </dl>
           <progress id="world-progress" max="1" value="0" aria-labelledby="world-next-label"></progress>
+          <div class="world-backup">
+            <button id="world-backup-button" type="button" class="btn btn-text">バックアップ</button>
+            <button id="world-restore-button" type="button" class="btn btn-text">復元</button>
+            <input id="world-restore-file" type="file" accept="application/json,.json" hidden>
+          </div>
           <p id="world-help" class="field-help">撮影した時間は、選んでいるワールドに貯まります。完成までの時間は、植物園が5時間、日本庭園が10時間、水族館が20時間です。育ち具合はワールドごとに保存されます。</p>
         </div>
       </section>
@@ -349,7 +354,7 @@
       <li>日本庭園（10時間で完成）：苔、枯山水、池、桜、竹垣、鯉、太鼓橋、松、茶室、五重塔…</li>
       <li>水族館（20時間で完成）：水草、サンゴ、小魚の群れ（時間とともに増える）、クマノミ、エイ、クラゲ、ウミガメ、マンタ、ジンベエザメ…</li>
       <li>植物園（5時間で完成）：チューリップ、ひまわり、噴水、バラのアーチ、温室、ヤシ、サボテン、蝶…</li>
-      <li>育ち具合はワールドごとに、このブラウザに保存されます。</li>
+      <li>育ち具合はワールドごとに、このブラウザに保存されます。「バックアップ」でファイルに保存し、「復元」で読み込み直せます（別のブラウザやMacへの引っ越しにも使えます）。</li>
     </ul>
     <form method="dialog" class="dialog-actions">
       <button class="btn btn-filled" value="close">閉じる</button>

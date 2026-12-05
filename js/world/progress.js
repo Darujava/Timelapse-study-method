@@ -3,6 +3,7 @@
 
 const KEY = 'timelapse-world';
 const SAVE_EVERY_MS = 10_000;
+const BACKUP_APP = 'timelapse-study-method';
 
 export class WorldProgress {
   constructor() {
@@ -50,6 +51,39 @@ export class WorldProgress {
 
   get minutes() {
     return this.minutesOf(this.active);
+  }
+
+  // バックアップ用のデータ
+  exportData() {
+    return {
+      app: BACKUP_APP,
+      kind: 'world-progress',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: { active: this.data.active, worlds: structuredClone(this.data.worlds) },
+    };
+  }
+
+  // バックアップのファイルの中身を確かめて、ワールドごとの時間を返す（おかしければ例外）
+  static parseBackup(json, knownIds) {
+    if (json?.app !== BACKUP_APP || json.kind !== 'world-progress' || !json.data?.worlds || typeof json.data.worlds !== 'object') {
+      throw new Error('このアプリのバックアップファイルではありません');
+    }
+    const worlds = {};
+    for (const id of knownIds) {
+      const ms = Number(json.data.worlds[id]?.totalMs ?? 0);
+      if (!Number.isFinite(ms) || ms < 0) throw new Error('ファイルの中身が壊れています');
+      worlds[id] = { totalMs: ms };
+    }
+    const active = knownIds.includes(json.data.active) ? json.data.active : knownIds[0];
+    return { active, worlds };
+  }
+
+  // 復元：中身をそっくり置き換えて保存する
+  restore({ active, worlds }) {
+    this.data = { ...this.data, active, worlds };
+    this.lastTick = null;
+    this.save();
   }
 
   // 撮影中に定期的に呼ぶ。前回からの経過を、選んでいるワールドに足す

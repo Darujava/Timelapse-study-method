@@ -791,6 +791,13 @@ progress::-moz-progress-bar {
   color: var(--md-on-surface-variant);
 }
 
+.world-backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline: calc(var(--space-3) * -1);
+}
+
 .world-meta {
   margin: 0;
   display: flex;
@@ -865,6 +872,7 @@ progress::-moz-progress-bar {
 
 .dialog-text {
   margin-top: var(--space-4);
+  white-space: pre-line;
   font: var(--type-body-medium);
   color: var(--md-on-surface-variant);
 }

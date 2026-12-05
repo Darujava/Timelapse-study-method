@@ -98,7 +98,7 @@ const recorder = new TimelapseRecorder({
   onAutoStop: () => finishRecording({ auto: true }),
 });
 const countdown = new Countdown();
-const worldPanel = new WorldPanel();
+const worldPanel = new WorldPanel({ confirm, banners });
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
@@ -256,6 +256,7 @@ function render() {
   }
 
   if (reviewing) review.update(s);
+  worldPanel.setLocked(active);
   worldPanel.update(recording);
 }
 

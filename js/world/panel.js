@@ -26,6 +26,8 @@ export class WorldPanel {
       total: $('world-total'),
       nextLabel: $('world-next-label'),
       next: $('world-next'),
+      finish: $('world-finish'),
+      finishLabel: $('world-finish-label'),
       bar: $('world-progress'),
       radios: [...document.querySelectorAll('input[name="world"]')],
     };
@@ -81,6 +83,10 @@ export class WorldPanel {
     el.nextLabel.textContent = next ? `次は「${next.name}」` : '発展';
     el.next.textContent = next ? `あと ${minutesText(Math.max(1, next.at - minutes))}` : 'すべて完成';
     el.bar.value = progress;
+    // 完成までの時間（最後の段階の時間が、そのワールドの完走時間）
+    const finishAt = world.stages.at(-1).at;
+    el.finishLabel.textContent = `完成まで（全${minutesText(finishAt)}）`;
+    el.finish.textContent = minutes >= finishAt ? '完成しました' : `あと ${minutesText(Math.max(1, finishAt - minutes))}`;
     el.canvas.setAttribute('aria-label', `${world.name}：${current.name}まで発展しています`);
 
     // 新しく発展したら知らせる（最初の表示では出さない）

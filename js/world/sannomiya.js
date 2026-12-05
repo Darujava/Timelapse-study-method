@@ -6,7 +6,8 @@ import { SANNOMIYA } from './sannomiya-data.js';
 import { makeCity } from './city-kit.js';
 
 const city = makeCity(SANNOMIYA, { S: 0.04, VY: 1.15 });
-const STATION_BUILDING = (b) => b.name === '神戸阪急ビル東館';
+// 阪急の駅ビル：高い塔と、線路をまたぐ低い階（アーチの開口）
+const STATION_BUILDING = (b) => b.name === '神戸阪急ビル東館' || b.id === 'hankyu-podium';
 const low = (b) => !STATION_BUILDING(b) && b.h < 15;
 const mid = (b) => !STATION_BUILDING(b) && b.h >= 15 && b.h < 40;
 const tall = (b) => !STATION_BUILDING(b) && b.h >= 40;
@@ -20,14 +21,19 @@ export default class Sannomiya extends StagedWorld {
       roads: city.roads(),
       areas: city.areas(),
       construction: city.construction({ floors: 9 }),
-      jr: city.railways(['jr']),
-      hankyu: city.railways(['hankyu']),
-      portliner: city.railways(['portliner']),
+      jr: group(0, 0, 0, city.railways(['jr']), city.platforms(['jr'])),
+      hankyu: group(0, 0, 0, city.railways(['hankyu']), city.platforms(['hankyu'], { roof: false }), city.vault(SANNOMIYA.station.dome)),
+      portliner: group(0, 0, 0, city.railways(['portliner']), city.platforms(['portliner'], { roof: false })),
       low: city.buildingsWhere(low),
       mid: city.buildingsWhere(mid),
       trees: city.trees({ minWidth: 14, step: 20, max: 36 }),
       tall: city.buildingsWhere(tall),
-      stationBuilding: city.buildingsWhere(STATION_BUILDING, { glass: true, color: '#cdd5dc' }),
+      stationBuilding: group(
+        0, 0, 0,
+        city.buildingsWhere((b) => b.name === '神戸阪急ビル東館', { glass: true, color: '#cdd5dc' }),
+        city.buildingsWhere((b) => b.id === 'hankyu-podium', { color: '#e7e0d2' }),
+        ...SANNOMIYA.station.arches.map((a) => city.archFace(a, { y0: 7.5, h: 13 })),
+      ),
       lamps: city.lamps(),
       hankyuTrain: city.trains([
         { line: 'hankyu', cars: 4, length: 19, body: '#5e1a22', roof: '#e8e2d0', phase: 0, period: 56, side: 1.8 },

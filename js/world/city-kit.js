@@ -498,11 +498,94 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     return g;
   }
 
+  // 高架のホーム：線路の高さの上に低い床。屋根つき（roof）なら、中ほどに屋根と柱
+  function platforms(lines, { roof = true } = {}) {
+    const g = group();
+    const slab = mat('#c4bfb5');
+    const roofMat = mat('#aeb6bd', { side: THREE.DoubleSide });
+    const posts = [];
+    for (const p of (data.platforms ?? []).filter((x) => !lines || lines.includes(x.line))) {
+      const top = p.h + 1.0;
+      g.add(mesh(footprint(p.o, 1.4 * S * VY, 0.07 + (p.h - 0.4) * S * VY), slab));
+      if (!roof) continue;
+      g.add(mesh(footprint(p.o, 0.35 * S * VY, 0.07 + (top + 4.2) * S * VY), roofMat));
+      // 柱：いちばん遠い2点を結ぶ線にそって
+      let a = p.o[0];
+      let b = p.o[0];
+      for (const q of p.o) for (const r of p.o) if (Math.hypot(q[0] - r[0], q[1] - r[1]) > Math.hypot(a[0] - b[0], a[1] - b[1])) [a, b] = [q, r];
+      const len = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const cx = p.o.reduce((s0, q) => s0 + q[0], 0) / p.o.length;
+      const cz = p.o.reduce((s0, q) => s0 + q[1], 0) / p.o.length;
+      for (let d = -len / 2 + 6; d < len / 2 - 6; d += 12) {
+        const x = cx + ((b[0] - a[0]) / len) * d;
+        const z = cz + ((b[1] - a[1]) / len) * d;
+        if (pointInPolygon([x, z], p.o)) posts.push({ position: [x * S, 0.07 + (top + 2.1) * S * VY, z * S], scale: [1, (4.2 * S * VY) / 0.2, 1] });
+      }
+    }
+    g.add(instanced(new THREE.CylinderGeometry(0.4 * S, 0.4 * S, 0.2, 6), mat('#8a9096'), posts));
+    return g;
+  }
+
+  // かまぼこ形（ドーム状）の屋根：a から b まで、半径 r、ホームの高さ y から
+  function vault({ a, b, r, y }, { color = '#93a69b', ribs = 8 } = {}) {
+    const g = group();
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const angle = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const holder = group(((a[0] + b[0]) / 2) * S, 0.07 + y * S * VY, ((a[1] + b[1]) / 2) * S);
+    holder.rotation.y = angle;
+    const shell = mesh(new THREE.CylinderGeometry(r * S, r * S, len * S, 28, 1, true, 0, Math.PI), mat(color, { side: THREE.DoubleSide, metalness: 0.2, roughness: 0.6 }));
+    shell.rotation.z = Math.PI / 2;
+    shell.scale.set(VY, 1, 1);
+    holder.add(shell);
+    // 骨組みのリブ
+    const rib = mat('#5f6b66');
+    for (let i = 0; i <= ribs; i++) {
+      const x = (-len / 2 + (len * i) / ribs) * S;
+      const t = mesh(new THREE.TorusGeometry(r * S, 0.35 * S, 4, 24, Math.PI), rib, x, 0, 0);
+      t.rotation.y = Math.PI / 2;
+      t.scale.set(1, VY, 1);
+      holder.add(t);
+    }
+    g.add(holder);
+    return g;
+  }
+
+  // 半円のアーチ：線路が出入りする建物の側面（c 中心、w 幅、angle 線路の向き、y0 下の高さ、h 開口の高さ）
+  function archFace({ c, w, angle }, { y0 = 7.5, h = 13, color = '#e7e0d2', depth = 1.6 } = {}) {
+    const r = w / 2;
+    const W = w + 8;
+    const shape = new THREE.Shape();
+    shape.moveTo(-W / 2, 0);
+    shape.lineTo(W / 2, 0);
+    shape.lineTo(W / 2, h);
+    shape.lineTo(-W / 2, h);
+    shape.closePath();
+    const hole = new THREE.Shape();
+    const spring = Math.max(0.2, h - r - 0.8);
+    hole.moveTo(-r, 0);
+    hole.lineTo(-r, spring);
+    hole.absarc(0, spring, r, Math.PI, 0, true);
+    hole.lineTo(r, 0);
+    hole.closePath();
+    shape.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+    geo.translate(0, 0, -depth / 2);
+    geo.scale(S, S * VY, S);
+    const m = mesh(geo, mat(color), c[0] * S, 0.07 + y0 * S * VY, c[1] * S);
+    // 線路の向きに垂直な面にする
+    m.rotation.y = angle;
+    // アーチのふち
+    const ring = mesh(new THREE.TorusGeometry(r * S, 0.6 * S, 6, 24, Math.PI), mat('#b9a98c'), 0, spring * S * VY, (depth / 2 + 0.1) * S);
+    ring.scale.set(1, VY, 1);
+    m.add(ring);
+    return m;
+  }
+
   const center = (() => {
     const xs = ISLAND.map((p) => p[0]);
     const zs = ISLAND.map((p) => p[1]);
     return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
   })();
 
-  return { S, VY, data, center, areas, construction, woods, flowers, spaceFrame, scatter, insideIsland, insideBuilding, pointInPolygon, footprint, wallMat, setWindowUV, building, buildingsWhere, site, along, roads, railways, trains, moveTrains, trees, people, movePeople, lamps, setNight, polyline, vehicle };
+  return { S, VY, data, center, platforms, vault, archFace, areas, construction, woods, flowers, spaceFrame, scatter, insideIsland, insideBuilding, pointInPolygon, footprint, wallMat, setWindowUV, building, buildingsWhere, site, along, roads, railways, trains, moveTrains, trees, people, movePeople, lamps, setNight, polyline, vehicle };
 }

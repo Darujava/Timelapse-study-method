@@ -2,6 +2,7 @@ import { FrameStore } from './store.js';
 import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS } from './recorder.js';
 import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
+import { Countdown, remainingText } from './countdown.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +18,6 @@ const el = {
   meterNow: $('meter-now'),
   meterTarget: $('meter-target'),
   lengthProgress: $('length-progress'),
-  autoStopNote: $('auto-stop-note'),
   recordButton: $('record-button'),
   recordLabel: $('record-label'),
   newButton: $('new-button'),
@@ -81,6 +81,7 @@ const recorder = new TimelapseRecorder({
   onWarning: (error) => console.warn('撮影できなかったコマ:', error),
   onAutoStop: () => finishRecording({ auto: true }),
 });
+const countdown = new Countdown();
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
@@ -131,8 +132,15 @@ function renderAutoStop(recording) {
   el.autoStopHelp.textContent = planned
     ? `${clockLabel(planned)} に終了します（${formatRemaining(planned - Date.now())}）。終了したら通知します。`
     : '撮影を始めた時点から数えます。';
-  el.autoStopNote.hidden = !(recording && planned);
-  el.autoStopNote.textContent = planned ? `${clockLabel(planned)} に自動で終了します（${formatRemaining(planned - Date.now())}）` : '';
+
+  // 撮影中はプレビューにカウントダウンを出し、タブの名前にも残り時間を出す
+  if (recording && planned) {
+    const remaining = countdown.update({ startedAt: recorder.session.startedAt, endAt: planned });
+    document.title = `残り ${remainingText(remaining)}・撮影中 | タイムラプス撮影`;
+  } else {
+    countdown.hide();
+    document.title = recording ? `撮影中 | タイムラプス撮影` : 'タイムラプス撮影';
+  }
 }
 
 // ===== 画面の更新 =====

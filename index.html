@@ -31,6 +31,21 @@
             <p id="preview-empty-text">カメラを起動すると、ここに映像が出ます</p>
             <button id="camera-start-button" type="button" class="btn btn-tonal">カメラを起動</button>
           </div>
+          <div id="countdown" class="countdown only-record" role="timer" aria-label="自動終了までの残り時間" hidden>
+            <svg class="countdown-ring" viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="countdown-track" cx="24" cy="24" r="20" pathLength="100"></circle>
+              <circle id="countdown-ring" class="countdown-value" cx="24" cy="24" r="20" pathLength="100"></circle>
+            </svg>
+            <div class="countdown-body">
+              <span id="countdown-label" class="countdown-label">自動終了まで</span>
+              <span id="countdown-time" class="countdown-time"></span>
+              <span id="countdown-end" class="countdown-end"></span>
+            </div>
+          </div>
+          <div id="countdown-final" class="countdown-final only-record" aria-hidden="true" hidden>
+            <span id="countdown-final-num" class="countdown-final-num"></span>
+            <span class="countdown-final-label">秒後に終了</span>
+          </div>
           <div id="rec-chip" class="chip chip-rec" hidden>
             <span class="rec-dot" aria-hidden="true"></span>
             <span>撮影中</span>
@@ -56,7 +71,6 @@
               <span class="length-meter-value"><span id="meter-now">0</span> / <span id="meter-target">30</span>秒</span>
             </div>
             <progress id="length-progress" max="1" value="0" aria-label="設定した長さに対して、今止めたときの動画の長さ"></progress>
-            <p id="auto-stop-note" class="meter-note" hidden></p>
           </div>
           <button id="record-button" type="button" class="btn btn-filled btn-record" disabled>
             <span class="btn-icon" aria-hidden="true"></span>

@@ -222,11 +222,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.meter-note {
-  font: var(--type-label-medium);
-  color: var(--md-on-surface-variant);
-}
-
 .review-summary {
   flex: 1 1 16em;
   min-width: 0;
@@ -283,6 +278,171 @@
 
 .btn-stop .btn-icon {
   border-radius: 3px;
+}
+
+/* ===== 自動終了のカウントダウン ===== */
+.countdown {
+  --cd-accent: var(--md-primary);
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  color: var(--md-on-surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: cd-enter var(--motion-long) var(--ease-emphasized-decelerate);
+}
+
+.countdown[data-phase="soon"],
+.countdown[data-phase="final"] {
+  --cd-accent: var(--md-tertiary);
+  background: color-mix(in srgb, var(--md-tertiary-container) 92%, transparent);
+  color: var(--md-on-tertiary-container);
+}
+
+.countdown-ring {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.countdown-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.countdown-track {
+  stroke: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.countdown-value {
+  stroke: var(--cd-accent);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  /* 1秒ごとの更新の間をなめらかにつなぐ */
+  transition:
+    stroke-dashoffset 1s var(--ease-linear),
+    stroke var(--motion-medium) var(--ease-standard);
+}
+
+.countdown-body {
+  display: grid;
+  line-height: 1.2;
+}
+
+.countdown-label,
+.countdown-end {
+  font: var(--type-label-medium);
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.countdown-time {
+  display: flex;
+  font: var(--type-headline-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.digit {
+  display: inline-block;
+  min-width: 0.62em;
+  text-align: center;
+}
+
+.digit-sep {
+  min-width: 0.3em;
+}
+
+/* 変わった桁だけ、下から入ってくる */
+.digit-in {
+  animation: digit-in var(--motion-medium) var(--ease-emphasized-decelerate);
+}
+
+@keyframes digit-in {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+
+@keyframes cd-enter {
+  from {
+    transform: translateY(-8px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+/* 残り60秒：中央に大きく */
+.countdown-final {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0 / 0) 60%);
+  color: #fff;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  animation: fade-in var(--motion-long) var(--ease-standard);
+}
+
+.countdown-final-num {
+  font: var(--type-display-large);
+  font-size: clamp(3.5rem, 12vw, 7rem);
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown-final-num.final-in {
+  animation: final-in var(--motion-medium) var(--ease-emphasized-decelerate);
+}
+
+.countdown-final-label {
+  font: var(--type-title-medium);
+}
+
+@keyframes final-in {
+  from {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .countdown {
+    padding-right: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .countdown-ring {
+    width: 36px;
+    height: 36px;
+  }
+
+  .countdown-time {
+    font: var(--type-title-medium);
+    font-weight: 600;
+  }
+
+  .countdown-end {
+    display: none;
+  }
 }
 
 /* ===== 状況 ===== */
@@ -453,6 +613,17 @@ progress::-moz-progress-bar {
 @media (prefers-reduced-motion: reduce) {
   .rec-dot {
     animation: none;
+  }
+
+  /* 動きを減らす設定：移動・拡大をやめてフェードだけにする */
+  .digit-in,
+  .countdown-final-num.final-in,
+  .countdown {
+    animation-name: fade-in;
+  }
+
+  .countdown-value {
+    transition: none;
   }
 
   *,

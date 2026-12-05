@@ -52,6 +52,15 @@ python3 -m http.server 8000
 
 `http://localhost:8000/` を開きます。`?interval=50` を付けると、動作確認用に最初の撮影間隔をミリ秒で変えられます。
 
+## 更新するとき（キャッシュ対策）
+
+GitHub Pages はファイルを最大10分キャッシュさせるため、更新直後に新しい HTML と古い CSS/JS が混ざることがあります。
+コミットの前に次を実行し、CSS・JS の読み込みに中身のハッシュ（`?v=...`）を付けてください。
+
+```bash
+python3 tools/stamp_version.py
+```
+
 ## ファイル構成
 
 | ファイル | 役割 |
@@ -71,4 +80,5 @@ python3 -m http.server 8000
 | `js/exporter.js` | MP4への書き出しとちらつき補正 |
 | `js/store.js` | IndexedDB への保存 |
 | `js/timer-worker.js` | タブが裏にあっても遅れにくいタイマー |
+| `tools/stamp_version.py` | CSS・JS の読み込みに版の印を付ける（コミット前に実行） |
 | `vendor/mp4-muxer.mjs` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) v5.2.2（MIT License） |

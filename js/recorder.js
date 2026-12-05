@@ -16,6 +16,13 @@ export const OUTPUT_FPS = 30;
 const LUMA_SIZE = 32;
 const WORKER_SUPPORTED = typeof window !== 'undefined' && 'MediaStreamTrackProcessor' in window && 'OffscreenCanvas' in window;
 
+// Worker のファイルにも、このモジュールと同じ版の印（?v=...）を付ける（古いキャッシュを使わないため）
+function workerUrl(path) {
+  const url = new URL(path, import.meta.url);
+  url.search = new URL(import.meta.url).search;
+  return url;
+}
+
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('画像に変換できませんでした'))), type, quality);
@@ -60,7 +67,7 @@ export class TimelapseRecorder {
     this.lumaCanvas.width = LUMA_SIZE;
     this.lumaCanvas.height = LUMA_SIZE;
 
-    this.timer = new Worker(new URL('./timer-worker.js', import.meta.url));
+    this.timer = new Worker(workerUrl('./timer-worker.js'));
     this.timer.onmessage = () => this.tick();
 
     // 撮影用 Worker（対応ブラウザのみ）
@@ -70,7 +77,7 @@ export class TimelapseRecorder {
     this.requestId = 0;
     if (WORKER_SUPPORTED) {
       try {
-        this.captureWorker = new Worker(new URL('./capture-worker.js', import.meta.url));
+        this.captureWorker = new Worker(workerUrl('./capture-worker.js'));
         this.captureWorker.onmessage = (event) => {
           const { id, ...result } = event.data;
           this.requests.get(id)?.(result);

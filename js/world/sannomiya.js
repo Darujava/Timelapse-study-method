@@ -10,7 +10,7 @@ import { makeCity } from './city-kit.js';
 const PODIUM = SANNOMIYA.buildings.find((b) => b.id === 'hankyu-podium');
 {
   const st = (s0, t0) => [0.71 * s0 + 0.7 * t0, 0.7 * s0 - 0.71 * t0];
-  const [s0, s1, t0, t1] = [-100, -84, -74, -12];
+  const [s0, s1, t0, t1] = [-104, -84, -74, -12];
   PODIUM.o = [st(s0, t0), st(s1, t0), st(s1, t1), st(s0, t1)];
   PODIUM.h = 26;
   delete PODIUM.gap;
@@ -26,37 +26,50 @@ function hankyuFront() {
   const ux = (d[0] - c[0]) / len;
   const uz = (d[1] - c[1]) / len;
   const angle = -Math.atan2(uz, ux);
-  const out = [uz, -ux]; // 面の外向き（東）
-  // アーチ窓：幅 9m、下の高さ 1m、上は半円（てっぺん 14m）
-  const W = 9;
-  const top = 14;
+  const out = [-uz, ux]; // 面の外向き（東）
+  // アーチ窓（写真から）：平らな面の約8割の幅、1階の庇の上（約4m）から5階あたり（約16m）まで。細かい格子のガラス
+  const flat = len - 6; // 丸い塔をのぞいた、平らな面の長さ
+  const W = flat * 0.8;
+  const bottom = 4.2;
+  const top = 16;
   const r = W / 2;
+  const at = flat / 2;
+  const base = [c[0] + ux * at + out[0] * 0.35, c[1] + uz * at + out[1] * 0.35];
+  const place = (m, along, y, outward = 0) => {
+    m.position.set((base[0] + ux * along + out[0] * outward) * S, 0.07 + y * S * VY, (base[1] + uz * along + out[1] * outward) * S);
+    m.rotation.y = angle;
+    g.add(m);
+    return m;
+  };
   const shape = new THREE.Shape();
   shape.moveTo(-r, 0);
   shape.lineTo(r, 0);
-  shape.lineTo(r, top - r);
-  shape.absarc(0, top - r, r, 0, Math.PI, false);
+  shape.lineTo(r, top - bottom - r);
+  shape.absarc(0, top - bottom - r, r, 0, Math.PI, false);
   shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.6, bevelEnabled: false });
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false });
   geo.scale(S, S * VY, S);
-  const at = 7; // 南の角からの距離
-  const px = c[0] + ux * at + out[0] * 0.4;
-  const pz = c[1] + uz * at + out[1] * 0.4;
-  const glass = mesh(geo, mat('#3b4a55', { roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.85 }), px * S, 0.07 + 1 * S * VY, pz * S);
-  glass.rotation.y = angle;
-  g.add(glass);
-  // 窓の格子（縦の線）とふち
-  const frame = mat('#d9cdb8');
-  for (let i = -1; i <= 1; i++) {
-    const m = mesh(new THREE.BoxGeometry(0.3 * S, (top - r + Math.sqrt(Math.max(0, r * r - (i * 2.2) ** 2)) - 1) * S * VY, 0.3 * S), frame);
-    m.position.set((px + ux * i * 2.2 + out[0] * 0.5) * S, 0.07 + ((top - r + Math.sqrt(Math.max(0, r * r - (i * 2.2) ** 2))) / 2 + 0.5) * S * VY, (pz + uz * i * 2.2 + out[1] * 0.5) * S);
-    m.rotation.y = angle;
-    g.add(m);
+  place(mesh(geo, mat('#8ea3b2', { roughness: 0.25, metalness: 0.1, emissive: '#1d2830' })), 0, bottom);
+  // 格子：縦は 1.4m おき、横は 1.6m おき（アーチの形の中だけ）
+  const frame = mat('#3b444b');
+  const heightAt = (x) => top - bottom - r + Math.sqrt(Math.max(0, r * r - x * x));
+  for (let x = -r + 1.4; x < r - 0.2; x += 1.4) {
+    const h = heightAt(x);
+    place(mesh(new THREE.BoxGeometry(0.22 * S, h * S * VY, 0.3 * S), frame), x, bottom + h / 2, 1.0);
   }
-  const ring = mesh(new THREE.TorusGeometry(r * S, 0.45 * S, 6, 24, Math.PI), frame, (px + out[0] * 0.5) * S, 0.07 + (1 + top - r) * S * VY, (pz + out[1] * 0.5) * S);
-  ring.rotation.y = angle;
+  for (let y = 1.6; y < top - bottom; y += 1.6) {
+    const half = y <= top - bottom - r ? r : Math.sqrt(Math.max(0, r * r - (y - (top - bottom - r)) ** 2));
+    if (half < 0.5) continue;
+    place(mesh(new THREE.BoxGeometry(half * 2 * S, 0.2 * S * VY, 0.3 * S), frame), 0, bottom + y, 1.0);
+  }
+  // アーチのふち（明るい石）
+  const stone = mat('#d8cdb8');
+  const ring = place(mesh(new THREE.TorusGeometry(r * S, 0.45 * S, 6, 28, Math.PI), stone), 0, top - r, 1.1);
   ring.scale.set(1, VY, 1);
-  g.add(ring);
+  for (const sx of [-r, r]) place(mesh(new THREE.BoxGeometry(0.9 * S, (top - bottom - r) * S * VY, 0.8 * S), stone), sx, bottom + (top - bottom - r) / 2, 1.1);
+  // 1階：明るい石の土台と、面にそった庇
+  place(mesh(new THREE.BoxGeometry(len * S, 3.8 * S * VY, 0.8 * S), stone), len / 2 - at, 1.9, 0.1);
+  place(mesh(new THREE.BoxGeometry((len + 4) * S, 0.5 * S * VY, 3 * S), mat('#ece6da')), len / 2 - at, 3.9, 1.5);
   // 北の角の丸い塔：れんが色の円柱、上に白っぽいふたと小さなガラスの塔
   const brick = city.wallMat('#8f6f58');
   const cyl = mesh(city.setWindowUV(new THREE.CylinderGeometry(6 * S, 6 * S, 30 * S * VY, 28)), brick, d[0] * S, 0.07 + 15 * S * VY, d[1] * S);

@@ -30,6 +30,7 @@ export class Review {
       summary: $('export-summary'),
       exportButton: $('export-button'),
       saveButton: $('save-button'),
+      shareButton: $('share-button'),
       deflicker: $('deflicker-check'),
       clock: $('clock-check'),
       clockPositions: [...document.querySelectorAll('input[name="clock-position"]')],
@@ -41,6 +42,7 @@ export class Review {
     this.bindOptions();
     this.el.exportButton.addEventListener('click', () => this.runExport());
     this.el.saveButton.addEventListener('click', () => this.runSave());
+    this.el.shareButton.addEventListener('click', () => this.runShare());
   }
 
   options() {
@@ -92,6 +94,7 @@ export class Review {
     el.exportButton.textContent = this.exporting ? '書き出し中…' : 'MP4に書き出す';
     el.saveButton.hidden = !this.result;
     el.saveButton.textContent = canPickSaveLocation() ? '保存先を選んで保存' : 'ダウンロード';
+    el.shareButton.hidden = !this.result?.canShare;
 
     el.poster.hidden = Boolean(this.result);
     el.resultVideo.hidden = !this.result;
@@ -166,7 +169,11 @@ export class Review {
           el.progressText.textContent = `${Math.floor(ratio * 100)}%`;
         },
       });
-      this.result = { blob, url: URL.createObjectURL(blob), name: `timelapse-${fileStamp(session.startedAt)}.mp4` };
+      const name = `timelapse-${fileStamp(session.startedAt)}.mp4`;
+      const file = new File([blob], name, { type: 'video/mp4' });
+      // macOS の共有メニュー（「写真に追加」など）に渡せるか
+      const canShare = Boolean(navigator.canShare?.({ files: [file] }));
+      this.result = { blob, file, canShare, url: URL.createObjectURL(blob), name };
       el.resultVideo.src = this.result.url;
     } catch (error) {
       this.banners.show('export', { kind: 'warning', html: `<strong>書き出しに失敗しました。</strong> ${escapeHtml(error.message)}` });
@@ -175,6 +182,17 @@ export class Review {
       el.progressWrap.hidden = true;
       this.onChange();
       if (this.result) el.saveButton.focus();
+    }
+  }
+
+  // macOS の共有メニューを開く。「写真に追加」を選ぶと写真アプリに入る
+  async runShare() {
+    if (!this.result?.canShare) return;
+    try {
+      await navigator.share({ files: [this.result.file], title: this.result.name });
+    } catch (error) {
+      if (error.name === 'AbortError') return; // メニューを閉じただけ
+      this.banners.show('saved', { kind: 'warning', html: `<strong>共有できませんでした。</strong> ${escapeHtml(error.message)}` });
     }
   }
 

@@ -263,6 +263,30 @@ export const WORLDS = [
     ],
   },
   {
+    // 東京の駅前・丸の内側（建物の形は PLATEAU の LOD2、道路と鉄道は OpenStreetMap から）
+    id: 'tokyo',
+    previewScale: 1.15,
+    name: '赤れんがの駅',
+    hours: 25,
+    credit: '建物の形：国土交通省 Project PLATEAU の3D都市モデル（LOD2）を加工して作成。道路・鉄道・広場の形：© OpenStreetMap contributors',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに赤れんがの駅ができていきます' },
+      { at: 8, key: 'roads', name: '道路', note: '大通りと駅前の道ができました' },
+      { at: 15, key: 'areas', name: '駅前広場と緑', note: '駅前の広場と緑ができました' },
+      { at: 25, key: 'rails', name: '高架の線路', note: '高架の線路と、新幹線の線路ができました' },
+      { at: 45, key: 'sheds', name: 'ホームの屋根', note: '長いホームの屋根がかかりました' },
+      { at: 70, key: 'low', name: '低い建物', note: '低い建物が並びました' },
+      { at: 120, key: 'mid', name: '中くらいのビル', note: '中くらいのビルが建ちました' },
+      { at: 170, key: 'trees', name: '並木', note: '大通りに並木が植えられました' },
+      { at: 220, key: 'tall', name: '丸の内の高いビル', note: '駅前に高いビルが建ち並びました' },
+      { at: 300, key: 'station', name: '赤れんがの駅舎', note: '南北にドームのある、赤れんがの駅舎が建ちました' },
+      { at: 380, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
+      { at: 440, key: 'trains', name: '電車と新幹線', note: '電車と新幹線が行き交うようになりました' },
+      { at: 520, key: 'people', name: '人びと', note: '駅前に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '赤れんがの駅が完成しました。夜には窓と街灯に明かりがともります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -293,7 +317,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto', 'osaka'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto', 'osaka', 'tokyo'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

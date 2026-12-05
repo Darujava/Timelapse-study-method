@@ -14,6 +14,7 @@ export const LOADERS = {
   expo: () => import('../world/expo.js'),
   kyoto: () => import('../world/kyoto.js'),
   osaka: () => import('../world/osaka.js'),
+  tokyo: () => import('../world/tokyo.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）

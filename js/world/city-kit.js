@@ -103,13 +103,20 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   const ROOFS = ['#9aa0a6', '#8c9298', '#a7a39b', '#7f868d'];
 
   // plain：窓の模様のない、ふつうの材質（塔など）
-  function building(b, { glass = false, color, plain = false } = {}) {
+  // roofOnly：屋根の面と柱だけ（ホームの屋根など。下を電車が通る）
+  function building(b, { glass = false, color, plain = false, roofOnly = false, roofColor } = {}) {
     const g = group();
+    if (roofOnly && b.lod2) {
+      if (b.lod2.roof.length) g.add(mesh(trisGeometry(b.lod2.roof), mat(color ?? '#aeb6bd', { side: THREE.DoubleSide })));
+      const posts = b.o.filter((_, i) => i % 3 === 0).map(([x, z]) => ({ position: [x * S, 0.07 + (b.h * S * VY) / 2, z * S], scale: [1, (b.h * S * VY) / 0.2, 1] }));
+      g.add(instanced(new THREE.CylinderGeometry(0.5 * S, 0.5 * S, 0.2, 6), mat('#8a9096'), posts));
+      return g;
+    }
     const wall = plain ? mat(color ?? '#f3f1ec', { side: THREE.DoubleSide }) : wallMat(color ?? WALLS[hash(b.id) % WALLS.length], glass);
     if (b.lod2) {
       if (!plain) wall.side = THREE.DoubleSide;
       if (b.lod2.wall.length) g.add(mesh(trisGeometry(b.lod2.wall), wall));
-      if (b.lod2.roof.length) g.add(mesh(trisGeometry(b.lod2.roof), plain ? wall : mat(ROOFS[hash(b.id) % ROOFS.length], { side: THREE.DoubleSide })));
+      if (b.lod2.roof.length) g.add(mesh(trisGeometry(b.lod2.roof), plain ? wall : mat(roofColor ?? ROOFS[hash(b.id) % ROOFS.length], { side: THREE.DoubleSide })));
       return g;
     }
     const Y = 0.07;

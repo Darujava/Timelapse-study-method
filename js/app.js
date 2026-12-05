@@ -24,6 +24,11 @@ const el = {
   pauseLabel: $('pause-label'),
   recLabel: $('rec-label'),
   breakNote: $('stat-break'),
+  blind: $('preview-blind'),
+  blindToggle: $('blind-toggle'),
+  blindElapsed: $('blind-elapsed'),
+  blindState: $('blind-state'),
+  autoBlindCheck: $('auto-blind-check'),
   recordLabel: $('record-label'),
   newButton: $('new-button'),
   discardButton: $('discard-button'),
@@ -73,6 +78,8 @@ const DEFAULTS = {
   autoStopTime: '23:00',
   timerPlace: 'below',
   settingsOpen: true,
+  previewHidden: false,
+  autoBlind: false,
   world: true,
   deflicker: true,
   clock: true,
@@ -105,6 +112,7 @@ let stream = null;
 let wakeLock = null;
 let reconnectTimer = null;
 let missedWhenHidden = 0;
+let lastHeartbeat = 0;
 let cameraMax = null; // カメラが出せる最大の幅と高さ { width, height }（分からなければ null）
 
 function readSettings() {
@@ -218,6 +226,15 @@ function render() {
   el.recLabel.textContent = paused ? '一時停止中' : '撮影中';
   el.recElapsed.textContent = formatDuration(elapsed);
 
+  // プレビューを隠しているときは、経過時間と状態だけを出す
+  const hidden = settings.previewHidden;
+  el.blind.hidden = !hidden;
+  el.blindToggle.setAttribute('aria-pressed', String(hidden));
+  el.blindToggle.setAttribute('aria-label', hidden ? 'プレビューを表示' : 'プレビューを隠す');
+  el.blindToggle.title = hidden ? 'プレビューを表示' : 'プレビューを隠す';
+  el.blindElapsed.textContent = formatDuration(elapsed);
+  el.blindState.textContent = recording ? '撮影中・撮影は続いています' : paused ? '一時停止中' : stream ? '撮影の準備ができています' : 'カメラが起動していません';
+
   // 設定は撮影中・書き出し中は変えられない
   const locked = active || review.exporting;
   el.settingsLock.hidden = !active;
@@ -257,6 +274,14 @@ function render() {
 
   if (reviewing) review.update(s);
   worldCard.update(recording);
+  // ワールドページの集中タイマーと二重に数えないよう、撮影中であることを知らせる
+  if (recording && now - lastHeartbeat > 5000) {
+    localStorage.setItem('timelapse-recording-heartbeat', String(now));
+    lastHeartbeat = now;
+  } else if (!recording && lastHeartbeat) {
+    localStorage.removeItem('timelapse-recording-heartbeat');
+    lastHeartbeat = 0;
+  }
 }
 
 // ===== 画質と縦横比 =====
@@ -451,6 +476,10 @@ async function toggleRecording() {
     });
     missedWhenHidden = 0;
     banners.remove('auto-stop');
+    if (settings.autoBlind) {
+      settings.previewHidden = true;
+      saveSettings();
+    }
     await requestWakeLock();
   } catch (error) {
     banners.show('record', { kind: 'warning', html: `<strong>撮影を始められませんでした。</strong> ${escapeHtml(error.message)}` });
@@ -575,6 +604,15 @@ el.video.addEventListener('resize', fitPreviewToVideo);
 el.cameraStartButton.addEventListener('click', () => startCamera());
 el.recordButton.addEventListener('click', toggleRecording);
 el.pauseButton.addEventListener('click', togglePause);
+el.blindToggle.addEventListener('click', () => {
+  settings.previewHidden = !settings.previewHidden;
+  saveSettings();
+  render();
+});
+el.autoBlindCheck.addEventListener('change', () => {
+  settings.autoBlind = el.autoBlindCheck.checked;
+  saveSettings();
+});
 el.newButton.addEventListener('click', startNewRecording);
 el.discardButton.addEventListener('click', () => discardRecording());
 
@@ -624,6 +662,7 @@ async function init() {
   renderQualityOptions();
   el.autoStopSelect.value = settings.autoStop;
   el.autoStopTime.value = settings.autoStopTime;
+  el.autoBlindCheck.checked = settings.autoBlind;
   if (!['below', 'overlay'].includes(settings.timerPlace)) settings.timerPlace = DEFAULTS.timerPlace;
   for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
   placeTimer();

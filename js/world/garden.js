@@ -1,10 +1,11 @@
 // 日本庭園：勉強時間（分）に合わせて発展する
-import { StagedWorld, growth } from './kit.js';
+import { StagedWorld, growth, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './garden-parts.js';
 import * as b from './garden-buildings.js';
 
 export default class Garden extends StagedWorld {
+  static staticParts = ['island', 'moss', 'stones', 'karesansui', 'pond', 'lantern', 'fence', 'bridge', 'pine', 'bamboo', 'teahouse', 'pagoda'];
   constructor(scene) {
     super(scene, getWorld('garden').stages, {
       island: p.island(),
@@ -24,6 +25,9 @@ export default class Garden extends StagedWorld {
       bloom: b.petals(),
       complete: b.fireflies(),
     });
+    // 桜の枝は木ごと大きくなるだけなので、木の中でまとめる
+    mergeStatic(this.parts.sakura.userData.tree);
+    this.parts.koi.children.forEach((fish) => mergeStatic(fish, [fish.userData.tail]));
   }
 
   tick(minutes, time, moving) {

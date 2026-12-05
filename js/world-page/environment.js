@@ -24,15 +24,26 @@ export class Environment {
     this.sun = new THREE.DirectionalLight('#ffffff', 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 1;
     Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
     this.sun.shadow.bias = -0.0005;
     scene.add(this.hemi, this.sun, this.sun.target);
 
-    // 海：頂点を少しずつ動かして波にする
-    const geo = new THREE.PlaneGeometry(420, 420, 70, 70);
+    // 海：波は GPU（頂点シェーダー）で動かす。CPU で頂点を書き換えないので軽い
+    const geo = new THREE.PlaneGeometry(420, 420, 60, 60);
     geo.rotateX(-Math.PI / 2);
-    this.seaBase = Float32Array.from(geo.attributes.position.array);
-    this.sea = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f93bf', roughness: 0.35, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.92 }));
+    this.seaTime = { value: 0 };
+    const seaMat = new THREE.MeshStandardMaterial({ color: '#3f93bf', roughness: 0.35, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.92 });
+    seaMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.seaTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed.y += sin(position.x * 0.08 + uTime * 0.8) * 0.18 + cos(position.z * 0.1 + uTime * 0.6) * 0.14;',
+        );
+    };
+    this.sea = new THREE.Mesh(geo, seaMat);
     this.sea.position.y = -1.3;
     this.sea.receiveShadow = true;
     scene.add(this.sea);
@@ -98,14 +109,7 @@ export class Environment {
 
   update(time, moving) {
     if (!moving) return;
-    const pos = this.sea.geometry.attributes.position;
-    const base = this.seaBase;
-    for (let i = 0; i < pos.count; i++) {
-      const x = base[i * 3];
-      const z = base[i * 3 + 2];
-      pos.setY(i, Math.sin(x * 0.08 + time * 0.8) * 0.18 + Math.cos(z * 0.1 + time * 0.6) * 0.14);
-    }
-    pos.needsUpdate = true;
+    this.seaTime.value = time;
     this.clouds.children.forEach((c) => {
       c.position.x += c.userData.speed * 0.02;
       if (c.position.x > 110) c.position.x = -110;

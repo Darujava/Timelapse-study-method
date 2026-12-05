@@ -3,7 +3,11 @@ import { THREE, mat, mesh, group, jitter } from '../world/kit.js';
 import { getWorld, baseMinutes } from '../world/worlds.js';
 import { Environment } from './environment.js';
 
-const FRAME_MS = 1000 / 30;
+// 影は3フレームに1回だけ描き直す（影の計算は重いので）
+const SHADOW_EVERY = 3;
+// 描画の細かさ（devicePixelRatio）を、重さに合わせて自動で上げ下げする範囲
+const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
+const MIN_DPR = 0.75;
 const IDLE_ROTATE_MS = 10_000;
 const LOADERS = {
   garden: () => import('../world/garden.js'),
@@ -60,9 +64,14 @@ export class Archipelago {
     this.flight = null;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.dpr = Math.min(MAX_DPR, 1.5);
+    this.renderer.setPixelRatio(this.dpr);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.frame = 0;
+    this.frameTimes = [];
+    this.lastDprChange = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 600);
     this.camera.position.set(40, 38, 50);
@@ -108,6 +117,7 @@ export class Archipelago {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    this.renderer.shadowMap.needsUpdate = true;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -153,6 +163,7 @@ export class Archipelago {
   addHit(entry, id) {
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 9, 16), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
     hit.position.y = 2;
+    hit.visible = false; // 描かない（クリックの判定には使える）
     hit.userData.islandId = id;
     entry.group.add(hit);
     entry.hit = hit;
@@ -254,17 +265,38 @@ export class Archipelago {
         this.running = false;
         return;
       }
-      if (now - this.lastFrame >= FRAME_MS) {
-        this.lastFrame = now;
-        this.draw(now);
-      }
+      // 画面の更新に合わせて毎回描く（なめらかさ優先）。重いときは解像度を下げる
+      this.adapt(now);
+      this.draw(now);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
 
+  // 直近のフレーム間隔を見て、描画の細かさを調整する
+  adapt(now) {
+    // タブを隠していた間などの長い空きは数えない
+    if (this.lastFrame && now - this.lastFrame < 200) this.frameTimes.push(now - this.lastFrame);
+    this.lastFrame = now;
+    if (this.frameTimes.length < 40) return;
+    const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
+    this.frameTimes = [];
+    if (now - this.lastDprChange < 1500) return;
+    let next = this.dpr;
+    if (avg > 22 && this.dpr > MIN_DPR) next = Math.max(MIN_DPR, this.dpr - 0.25);
+    else if (avg < 13 && this.dpr < MAX_DPR) next = Math.min(MAX_DPR, this.dpr + 0.25);
+    if (next !== this.dpr) {
+      this.dpr = next;
+      this.renderer.setPixelRatio(next);
+      this.resize();
+      this.lastDprChange = now;
+    }
+  }
+
   draw(now) {
     const moving = !this.reducedMotion();
+    this.frame += 1;
+    if (this.frame % SHADOW_EVERY === 0) this.renderer.shadowMap.needsUpdate = true;
     const time = now / 1000;
     if (this.flight) {
       const f = this.flight;

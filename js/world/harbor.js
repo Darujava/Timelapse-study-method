@@ -1,9 +1,10 @@
 // 港町：勉強時間（分）に合わせて家並みが増え、港がにぎわう
-import { StagedWorld } from './kit.js';
+import { StagedWorld, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './harbor-parts.js';
 
 export default class Harbor extends StagedWorld {
+  static staticParts = ['island', 'road', 'quay', 'houses', 'market', 'uptown', 'complete'];
   constructor(scene) {
     const windowMat = p.makeWindowMat();
     super(scene, getWorld('harbor').stages, {
@@ -23,6 +24,12 @@ export default class Harbor extends StagedWorld {
       complete: p.lamps(),
     });
     this.windowMat = windowMat;
+    // 動く部品も、中身どうしは動かないのでまとめる（回る光・時計の針・羽は別）
+    const { boats, fishing, yacht, ferry, lighthouse, church } = this.parts;
+    boats.children.forEach((b) => mergeStatic(b));
+    [fishing, yacht, ferry].forEach((b) => mergeStatic(b));
+    mergeStatic(lighthouse, [lighthouse.userData.rotor]);
+    mergeStatic(church, [church.userData.hand]);
   }
 
   tick(minutes, time) {

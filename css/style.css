@@ -208,6 +208,68 @@
   color: var(--md-on-error-container);
 }
 
+/* プレビューを隠したとき：落ち着いた面に経過時間だけ */
+.preview-blind {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  text-align: center;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  animation: fade-in var(--motion-medium) var(--ease-standard);
+}
+
+.blind-label,
+.blind-state {
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.blind-time {
+  font: var(--type-display-large);
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-toggle {
+  position: absolute;
+  bottom: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--corner-full);
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+  cursor: pointer;
+}
+
+.preview-toggle:hover {
+  background: rgb(0 0 0 / 0.65);
+}
+
+.preview-toggle[aria-pressed="true"] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.preview-toggle .eye-closed,
+.preview-toggle[aria-pressed="true"] .eye-open {
+  display: none;
+}
+
+.preview-toggle[aria-pressed="true"] .eye-closed {
+  display: block;
+}
+
 .chip-paused {
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);

@@ -95,6 +95,44 @@ export const clamp01 = (v) => Math.min(1, Math.max(0, v));
 // at 分から until 分にかけて 0 → 1
 export const growth = (minutes, at, until) => clamp01((minutes - at) / (until - at));
 
+// 動かない部品の中のメッシュを、材質ごとに1つにまとめる（描く回数が減って軽くなる）。
+// root 自身の位置や回転は残るので、root ごと動かすのはかまわない
+// skip：まとめない（それ自体が動く）部品。その中身にも手を付けない
+export function mergeStatic(root, skip = []) {
+  root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert();
+  const buckets = new Map();
+  const remove = [];
+  const skipSet = new Set(skip);
+  const visit = (obj) => {
+    if (skipSet.has(obj)) return;
+    obj.children.forEach(visit);
+    collect(obj);
+  };
+  const collect = (obj) => {
+    if (obj === root || !obj.isMesh || obj.isInstancedMesh || !obj.visible) return;
+    const geometry = (obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()).applyMatrix4(toRoot.clone().multiply(obj.matrixWorld));
+    for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geometry.deleteAttribute(name);
+    if (!geometry.attributes.uv) return;
+    const key = `${obj.material.uuid}:${obj.castShadow}`;
+    if (!buckets.has(key)) buckets.set(key, { material: obj.material, castShadow: obj.castShadow, geometries: [] });
+    buckets.get(key).geometries.push(geometry);
+    remove.push(obj);
+  };
+  visit(root);
+  for (const obj of remove) obj.parent.remove(obj);
+  // 空になった入れ物は消す
+  const empty = [];
+  root.traverse((obj) => obj !== root && obj.isGroup && obj.children.length === 0 && !skipSet.has(obj) && empty.push(obj));
+  for (const g of empty) g.parent?.remove(g);
+  for (const { material, castShadow, geometries } of buckets.values()) {
+    const merged = new THREE.Mesh(THREE.mergeGeometries(geometries, false), material);
+    merged.castShadow = castShadow;
+    merged.receiveShadow = true;
+    root.add(merged);
+  }
+}
+
 const GROW_SECONDS = 1.6;
 
 // 段階ごとに部品が出てくるワールドの土台。
@@ -113,6 +151,8 @@ export class StagedWorld {
       this.slots[key] = slot;
     }
     this.parts = parts;
+    // 動かない部品は、メッシュをまとめて軽くする（各ワールドの staticParts で指定）
+    for (const key of this.constructor.staticParts ?? []) if (parts[key]) mergeStatic(parts[key]);
     this.appearedAt = {};
     this.started = false;
   }

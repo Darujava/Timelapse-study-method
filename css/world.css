@@ -63,12 +63,65 @@
 
 .wp-banners {
   position: fixed;
-  bottom: calc(96px + env(safe-area-inset-bottom));
-  left: 50%;
+  top: calc(96px + env(safe-area-inset-top));
+  left: calc(var(--space-5) + env(safe-area-inset-left));
   z-index: 8;
-  width: min(640px, calc(100vw - 32px));
-  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 48px));
   padding: 0;
+}
+
+/* 右にシートが出る広い画面では、シートと重ならない幅にする */
+@media (min-width: 720px) {
+  .wp-banners {
+    width: min(520px, calc(100vw - 460px));
+  }
+}
+
+/* ===== 集中タイマー ===== */
+.wp-focus {
+  position: fixed;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-5);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  border-radius: var(--corner-extra-large);
+  background: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--md-on-surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.16), 0 8px 24px rgb(0 0 0 / 0.14);
+  transform: translateX(-50%);
+  animation: fade-in var(--motion-medium) var(--ease-standard);
+}
+
+.wp-focus-label,
+.wp-focus-note {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-focus-time {
+  font: var(--type-display-large);
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-focus[data-state="paused"] .wp-focus-time {
+  opacity: 0.6;
+}
+
+.wp-focus-actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 /* ===== 島の名札 ===== */
@@ -154,7 +207,16 @@
   cursor: pointer;
 }
 
-button.wp-pill:hover {
+.wp-pill-primary {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+button.wp-pill-primary:hover {
+  background: color-mix(in srgb, var(--md-on-primary) 8%, var(--md-primary));
+}
+
+button.wp-pill:hover:not(.wp-pill-primary) {
   background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
 }
 

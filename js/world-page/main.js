@@ -1,5 +1,6 @@
 // ワールドページ：群島の表示と、島の情報・新しい島・一覧・バックアップ
 import { Archipelago } from './archipelago.js';
+import { FocusTimer, recordingElsewhere } from './focus.js';
 import { timeFromClock } from './environment.js';
 import { WorldProgress, isComplete, STORAGE_KEY } from '../world/progress.js';
 import { getWorld, scaledStages, stageInfo, finishMinutes } from '../world/worlds.js';
@@ -27,6 +28,13 @@ const el = {
   backupButton: $('backup-button'),
   restoreButton: $('restore-button'),
   restoreFile: $('restore-file'),
+  focusButton: $('focus-button'),
+  focusCard: $('focus-card'),
+  focusLabel: $('focus-label'),
+  focusTime: $('focus-time'),
+  focusNote: $('focus-note'),
+  focusPause: $('focus-pause'),
+  focusFinish: $('focus-finish'),
 };
 
 const VIEW_KEY = 'timelapse-world-view';
@@ -37,6 +45,8 @@ const confirm = createConfirm($('confirm-dialog'));
 const progress = new WorldProgress();
 const archipelago = new Archipelago(el.canvas, { onSelect: openIsland, reducedMotion: () => reducedMotion.matches });
 const labels = new Map(); // id → button
+// 動作確認用：?debug で、コンソールから描画の情報を見られるようにする
+if (new URLSearchParams(location.search).has('debug')) window.__archipelago = archipelago;
 let sheetMode = null; // { type: 'island', id } | { type: 'list' }
 
 function readView() {
@@ -112,11 +122,12 @@ function showPlaceholder() {
 }
 
 // ===== 全体の表示 =====
-async function refresh() {
+// sheet：開いているシートも作り直すか（集中タイマーの毎秒の更新では作り直さない。押している途中のボタンが消えないように）
+async function refresh({ sheet = true } = {}) {
   renderSummary();
   renderLabels();
   await archipelago.sync(progress.islands, (i) => progress.minutesOf(i), showPlaceholder());
-  if (sheetMode) renderSheet();
+  if (sheet && sheetMode) renderSheet();
 }
 
 function renderSummary() {
@@ -338,6 +349,57 @@ el.restoreFile.addEventListener('change', async () => {
   location.reload(); // 島を作り直すため、読み込み直す
 });
 
+// ===== 集中タイマー =====
+function clockText(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 3600)}:${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+let lastFocusRefresh = 0;
+const focus = new FocusTimer({
+  progress,
+  onRecovered: () => banners.show('focus', { html: '<strong>前回の集中タイマーは途中で止まっていました。</strong> 止まった時点までの時間は島に足してあります。再開するか、終了してください。' }),
+  onChange: () => {
+    renderFocus();
+    // 育っていく様子を見せる（1秒ごとに島の育ち具合を反映）
+    const now = Date.now();
+    if (focus.running && now - lastFocusRefresh > 1000) {
+      lastFocusRefresh = now;
+      refresh({ sheet: false });
+    }
+  },
+});
+
+function renderFocus() {
+  const active = focus.active;
+  el.focusCard.hidden = !active;
+  el.focusButton.hidden = active;
+  if (!active) return;
+  el.focusCard.dataset.state = focus.running ? 'running' : 'paused';
+  el.focusLabel.textContent = focus.running ? '集中しています' : '一時停止中';
+  el.focusTime.textContent = clockText(focus.elapsedMs);
+  el.focusPause.textContent = focus.running ? '一時停止' : '再開';
+  const island = progress.activeIsland;
+  el.focusNote.textContent = recordingElsewhere()
+    ? '撮影中のため、撮影の時間として島に足しています'
+    : island && !isComplete(island)
+      ? `「${islandName(progress.islands, island)}」が育っています`
+      : '育てる島がないので、時間を貯金しています';
+}
+
+el.focusButton.addEventListener('click', () => {
+  focus.start();
+  closeSheet();
+  archipelago.flyTo(progress.activeIsland?.id ?? 'placeholder');
+});
+el.focusPause.addEventListener('click', () => (focus.running ? focus.pause() : focus.resume()));
+el.focusFinish.addEventListener('click', () => {
+  const total = focus.finish();
+  refresh();
+  const label = total < 60000 ? `${Math.round(total / 1000)}秒` : minutesText(total / 60000);
+  banners.show('focus', { kind: 'success', html: `<strong>${escapeHtml(label)}集中しました。</strong> おつかれさまでした。` });
+});
+
 // ===== 撮影ページからの更新 =====
 window.addEventListener('storage', (event) => {
   if (event.key !== STORAGE_KEY) return;
@@ -347,6 +409,7 @@ window.addEventListener('storage', (event) => {
 
 // ===== 起動 =====
 applyTime();
+renderFocus();
 refresh().then(() => {
   archipelago.overview();
   el.canvas.focus({ preventScroll: true });

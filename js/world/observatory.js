@@ -1,9 +1,10 @@
 // 星空の天文台：勉強時間（分）に合わせて丘に天文台ができ、空がにぎやかになる
-import { StagedWorld } from './kit.js';
+import { StagedWorld, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './observatory-parts.js';
 
 export default class Observatory extends StagedWorld {
+  static staticParts = ['island', 'hill', 'path', 'scope', 'benches', 'building', 'planetarium', 'complete'];
   constructor(scene) {
     super(scene, getWorld('observatory').stages, {
       island: p.island(),
@@ -20,6 +21,11 @@ export default class Observatory extends StagedWorld {
       meteors: p.meteors(),
       complete: p.constellations(),
     });
+    const { dome, telescope, dish } = this.parts;
+    mergeStatic(dome.userData.rotor);
+    mergeStatic(telescope.userData.pivot);
+    mergeStatic(dish, [dish.userData.head]);
+    mergeStatic(dish.userData.head);
   }
 
   tick(minutes, time, moving) {

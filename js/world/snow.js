@@ -1,9 +1,10 @@
 // 雪山とロッジ：勉強時間（分）に合わせて雪景色が広がり、ロッジがにぎわう
-import { StagedWorld } from './kit.js';
+import { StagedWorld, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './snow-parts.js';
 
 export default class Snow extends StagedWorld {
+  static staticParts = ['island', 'snow', 'pines', 'path', 'snowman', 'lodge', 'mountain', 'cabins'];
   constructor(scene) {
     const windowMat = p.makeWindowMat();
     const lodge = p.lodge(windowMat);
@@ -24,6 +25,11 @@ export default class Snow extends StagedWorld {
       complete: p.snowfall(),
     });
     this.windowMat = windowMat;
+    const { lift, lake, sled } = this.parts;
+    mergeStatic(lift, lift.userData.chairs);
+    lift.userData.chairs.forEach((c) => mergeStatic(c));
+    mergeStatic(lake, [lake.userData.skater]);
+    mergeStatic(sled.userData.s);
   }
 
   tick(minutes, time, moving) {

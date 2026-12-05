@@ -1,9 +1,10 @@
 // 植物園：勉強時間（分）に合わせて花が咲き、温室ができていく
-import { StagedWorld, growth } from './kit.js';
+import { StagedWorld, growth, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './botanical-parts.js';
 
 export default class Botanical extends StagedWorld {
+  static staticParts = ['ground', 'beds', 'fountain', 'arch', 'frame', 'glass', 'cacti', 'complete'];
   constructor(scene) {
     super(scene, getWorld('botanical').stages, {
       ground: p.ground(),
@@ -20,6 +21,12 @@ export default class Botanical extends StagedWorld {
       butterflies: p.butterflies(),
       complete: p.lamps(),
     });
+    const { sunflowers, palms } = this.parts;
+    sunflowers.userData.plants.forEach((plant) => {
+      mergeStatic(plant, [plant.userData.head]);
+      mergeStatic(plant.userData.head);
+    });
+    palms.children.forEach((palm) => mergeStatic(palm));
   }
 
   tick(minutes, time) {

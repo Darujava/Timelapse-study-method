@@ -1,5 +1,5 @@
 // 水族館：勉強時間（分）に合わせて生きものが増える大水槽
-import { THREE, StagedWorld, growth } from './kit.js';
+import { THREE, StagedWorld, growth, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './aquarium-parts.js';
 
@@ -33,6 +33,7 @@ function rise(points, speed) {
 }
 
 export default class Aquarium extends StagedWorld {
+  static staticParts = ['tank', 'water', 'reef', 'wreck', 'complete'];
   // ワールドページでは、島の上に水槽を置く（土台を足し、少し小さくして台の脚を地面にそろえる）
   static needsBase = true;
   static scale = 0.7;
@@ -54,6 +55,15 @@ export default class Aquarium extends StagedWorld {
       whaleshark: p.whaleShark(),
       complete: p.lightRays(),
     });
+    // 泳ぐ生きものも、体の中身どうしは動かないのでまとめる（ひれ・羽・かさは別）
+    const { clownfish, ray, jelly, turtle, manta, whaleshark } = this.parts;
+    clownfish.userData.fishes.forEach((f) => mergeStatic(f, [f.userData.tail]));
+    mergeStatic(clownfish, [clownfish.userData.anemone, ...clownfish.userData.fishes]);
+    mergeStatic(ray, [ray.userData.body]);
+    jelly.children.forEach((j) => mergeStatic(j, [j.userData.bell]));
+    mergeStatic(turtle, turtle.userData.flippers);
+    mergeStatic(manta, manta.userData.wings);
+    mergeStatic(whaleshark, [whaleshark.userData.tail]);
   }
 
   tick(minutes, time, moving) {

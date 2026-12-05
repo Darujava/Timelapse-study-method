@@ -153,6 +153,7 @@ export const WORLDS = [
       { at: 330, key: 'landmark', name: '駅前の大きな店', note: '交差点の角に、いちばん大きなビルが建ちました' },
       { at: 380, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
       { at: 410, key: 'trains', name: '列車', note: '在来線の列車が行き来するようになりました' },
+      { at: 430, key: 'shinkansen', name: '新幹線', note: '高架のホームに新幹線が入ってくるようになりました' },
       { at: 450, key: 'trams', name: '路面電車', note: '路面電車が走り始めました' },
       { at: 480, key: 'traffic', name: '車とバス', note: '大通りを車とバスが行き交います' },
       { at: 540, key: 'people', name: '人びと', note: '駅前に人が集まってきました' },

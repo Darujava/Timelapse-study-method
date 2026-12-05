@@ -468,3 +468,22 @@ export function yard() {
   g.add(instanced(new THREE.BoxGeometry(1.2 * S, 0.2, 1.2 * S), mat('#d9d6cf'), pillars));
   return g;
 }
+
+// ===== 新幹線：高架ホームの中ほどの線（ホームの高さ）=====
+// 建物の輪郭から、t ごとの真ん中の s を求め、島の中の点の列にする
+export function viaductLine(id) {
+  const b = STATION.buildings.find((x) => x.id === id);
+  if (!b?.open) return null;
+  const pts = [];
+  for (let t = YARD.t0 - 40; t <= YARD.t1 + 40; t += 4) {
+    let min = null;
+    let max = null;
+    for (let s = -140; s <= -60; s += 0.5) {
+      if (!pointInPolygon(ypt(s, t), b.edge)) continue;
+      min = min === null ? s : Math.min(min, s);
+      max = max === null ? s : Math.max(max, s);
+    }
+    if (min !== null && max - min >= 8) pts.push(ypt((min + max) / 2, t));
+  }
+  return { points: pts, y: 0.07 + b.open[0] * S * VY };
+}

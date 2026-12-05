@@ -1,7 +1,7 @@
 // 駅前の島の、街のにぎわい：並木・銅像・街灯・路面電車・バスと車・タクシー・人
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { STATION } from './station-data.js';
-import { S, AVENUE, TRACKS, CROSS, YARD_RUNS, insideIsland, insideBuilding } from './station-parts.js';
+import { S, AVENUE, TRACKS, CROSS, YARD_RUNS, viaductLine, insideIsland, insideBuilding } from './station-parts.js';
 
 const free = (p, margin = 3) => insideIsland(p, 2) && !insideBuilding(p, margin);
 const onRoad = ([x, z]) => (x > AVENUE.x0 - 1 && z > AVENUE.z0 - 1 && z < AVENUE.z1 + 1) || (x > CROSS.x0 - 1 && x < CROSS.x1 + 1);
@@ -158,6 +158,67 @@ export function moveTrains(g, time) {
       car.position.x = p.x * S;
       car.position.z = p.z * S;
       car.rotation.y = p.angle;
+    }
+  }
+}
+
+// 新幹線：白い車体に青い帯、先頭と最後尾は長い鼻。高架ホームに入ってきて止まり、反対の端へ出ていく
+function shinkansenCar(nose) {
+  const g = vehicle({ length: 24, width: 3.3, height: 3.8, body: '#f6f6f4', stripe: '#1f4f9a', windows: '#24303c' });
+  if (nose) {
+    const cone = mesh(new THREE.ConeGeometry(1.75 * S, 9 * S, 10), mat('#f6f6f4'), nose * 16 * S, 1.6 * S, 0);
+    cone.rotation.z = -nose * Math.PI / 2;
+    cone.scale.set(1, 1, 0.95);
+    g.add(cone);
+  }
+  return g;
+}
+
+export function shinkansen() {
+  const g = group();
+  [[272, 0, 1], [344, 0.5, -1]].forEach(([id, phase, dir]) => {
+    const line = viaductLine(id);
+    if (!line || line.points.length < 4) return;
+    const path = polyline(line.points);
+    const cars = 6;
+    const train = group();
+    for (let k = 0; k < cars; k++) {
+      const nose = k === 0 ? -1 : k === cars - 1 ? 1 : 0;
+      const car = shinkansenCar(nose);
+      car.position.y = line.y;
+      car.userData.offset = (k - (cars - 1) / 2) * 25;
+      train.add(car);
+    }
+    train.userData = { path, phase, dir, half: cars * 12.5 };
+    g.add(train);
+  });
+  return g;
+}
+
+// 1周：入ってくる（ゆっくり止まる）→ 止まっている → 出ていく → しばらく来ない
+export function moveShinkansen(g, time) {
+  const PERIOD = 70;
+  for (const t of g.children) {
+    const { path, phase, dir, half } = t.userData;
+    const L = path.length;
+    const u = (((time / PERIOD + phase) % 1) + 1) % 1;
+    const from = -half - 10;
+    const stop = L / 2;
+    const to = L + half + 10;
+    let c;
+    if (u < 0.3) c = from + (stop - from) * Math.sin((u / 0.3) * Math.PI / 2);
+    else if (u < 0.5) c = stop;
+    else if (u < 0.8) c = stop + (to - stop) * (1 - Math.cos(((u - 0.5) / 0.3) * Math.PI / 2));
+    else c = to;
+    if (dir < 0) c = L - c;
+    for (const car of t.children) {
+      const d = c + car.userData.offset * dir;
+      car.visible = d > 2 && d < L - 2;
+      if (!car.visible) continue;
+      const p = path.at(d);
+      car.position.x = p.x * S;
+      car.position.z = p.z * S;
+      car.rotation.y = p.angle + (dir < 0 ? Math.PI : 0);
     }
   }
 }

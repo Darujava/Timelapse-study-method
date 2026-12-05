@@ -34,6 +34,7 @@ export default class Station extends StagedWorld {
       lamps: life.lamps(),
       trams: life.trams(),
       trains: life.trains(),
+      shinkansen: life.shinkansen(),
       traffic: life.traffic(),
       people: group(0, 0, 0, life.people()),
       complete: group(),
@@ -79,6 +80,7 @@ export default class Station extends StagedWorld {
       else v.position.set(lane.at * p.S, v.position.y, s * p.S);
     }
     life.moveTrains(this.parts.trains, time);
+    life.moveShinkansen(this.parts.shinkansen, time);
     life.movePeople(people.children[0], time);
   }
 }

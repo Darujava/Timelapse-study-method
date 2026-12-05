@@ -33,11 +33,10 @@ function rise(points, speed) {
 }
 
 export default class Aquarium extends StagedWorld {
-  static camera = { distance: 13.5, height: 0.32, target: [0, 1.9, 0], orbit: 'swing' };
-  static theme = {
-    light: { sky: '#cfe0ea', hemi: 1.3, sun: '#ffffff', sunIntensity: 1.8 },
-    dark: { sky: '#0c1624', hemi: 0.7, sun: '#bfe6ff', sunIntensity: 1.2 },
-  };
+  // ワールドページでは、島の上に水槽を置く（土台を足し、少し小さくして台の脚を地面にそろえる）
+  static needsBase = true;
+  static scale = 0.7;
+  static lift = 1.05;
 
   constructor(scene) {
     super(scene, getWorld('aquarium').stages, {

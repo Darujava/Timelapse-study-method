@@ -14,7 +14,12 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CSS = ['css/tokens.css', 'css/controls.css', 'css/style.css']
+CSS = ['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/world.css']
+# ページごとの CSS と、最初に読み込む JS
+PAGES = {
+    'index.html': (['css/tokens.css', 'css/controls.css', 'css/style.css'], 'js/app.js'),
+    'world.html': (['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/world.css'], 'js/world-page/main.js'),
+}
 MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').rglob('*.js')) + ['vendor/mp4-muxer.mjs', 'vendor/three.js']
 
 
@@ -28,23 +33,24 @@ def digest(paths):
 
 def main():
     version = digest(CSS + MODULES)
-    links = '\n'.join(f'  <link rel="stylesheet" href="{p}?v={version}">' for p in CSS)
     # import map：モジュールどうしの import（'./store.js' など）にも同じ印を付ける
     imports = {f'./{p}': f'./{p}?v={version}' for p in MODULES}
     importmap = json.dumps({'imports': imports}, indent=2, ensure_ascii=False).replace('\n', '\n  ')
-    block = (
-        '<!-- version:start（tools/stamp_version.py が書き換える） -->\n'
-        f'{links}\n'
-        f'  <script type="importmap">\n  {importmap}\n  </script>\n'
-        f'  <script type="module" src="js/app.js?v={version}"></script>\n'
-        '  <!-- version:end -->'
-    )
-    index = ROOT / 'index.html'
-    html = index.read_text(encoding='utf-8')
     pattern = re.compile(r'<!-- version:start.*?<!-- version:end -->', re.S)
-    if not pattern.search(html):
-        raise SystemExit('index.html に version:start / version:end の印がありません')
-    index.write_text(pattern.sub(lambda _: block, html), encoding='utf-8')
+    for page, (css, entry) in PAGES.items():
+        links = '\n'.join(f'  <link rel="stylesheet" href="{p}?v={version}">' for p in css)
+        block = (
+            '<!-- version:start（tools/stamp_version.py が書き換える） -->\n'
+            f'{links}\n'
+            f'  <script type="importmap">\n  {importmap}\n  </script>\n'
+            f'  <script type="module" src="{entry}?v={version}"></script>\n'
+            '  <!-- version:end -->'
+        )
+        path = ROOT / page
+        html = path.read_text(encoding='utf-8')
+        if not pattern.search(html):
+            raise SystemExit(f'{page} に version:start / version:end の印がありません')
+        path.write_text(pattern.sub(lambda _: block, html), encoding='utf-8')
     print(f'version {version}')
 
 

@@ -3,7 +3,7 @@ import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS, activeElapsed } fro
 import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
-import { WorldPanel } from './world/panel.js';
+import { WorldCard } from './world/card.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -98,7 +98,7 @@ const recorder = new TimelapseRecorder({
   onAutoStop: () => finishRecording({ auto: true }),
 });
 const countdown = new Countdown();
-const worldPanel = new WorldPanel({ confirm, banners });
+const worldCard = new WorldCard();
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
@@ -256,8 +256,7 @@ function render() {
   }
 
   if (reviewing) review.update(s);
-  worldPanel.setLocked(active);
-  worldPanel.update(recording);
+  worldCard.update(recording);
 }
 
 // ===== 画質と縦横比 =====
@@ -550,7 +549,8 @@ for (const radio of el.timerPlaces) {
 el.worldCheck.addEventListener('change', () => {
   settings.world = el.worldCheck.checked;
   saveSettings();
-  worldPanel.setEnabled(settings.world).then(render);
+  worldCard.setEnabled(settings.world);
+  render();
 });
 el.helpButton.addEventListener('click', () => el.helpDialog.showModal());
 // ダイアログの外側を押したら閉じる
@@ -590,6 +590,9 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// ページを閉じるときに、まだ保存していない勉強時間を島に足す
+window.addEventListener('pagehide', () => worldCard.progress.flush());
+
 window.addEventListener('beforeunload', (event) => {
   if (recorder.active) event.preventDefault();
 });
@@ -626,7 +629,7 @@ async function init() {
   placeTimer();
   applySettingsOpen();
   el.worldCheck.checked = settings.world;
-  worldPanel.setEnabled(settings.world).then(render);
+  worldCard.setEnabled(settings.world);
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     banners.show('support', { kind: 'warning', dismissible: false, html: '<strong>このページではカメラを使えません。</strong> HTTPS で開くか、最新の Chrome か Safari を使ってください。' });

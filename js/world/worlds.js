@@ -68,6 +68,17 @@ export const WORLDS = [
   },
 ];
 
+// 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory'];
+export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
+  WORLDS.map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
+);
+
+// 完成までの時間（分）
+export function finishMinutes(world) {
+  return world.hours * 60;
+}
+
 const BASE_HOURS = 10;
 
 // 実際の勉強時間（分）での段階

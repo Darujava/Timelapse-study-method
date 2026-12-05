@@ -5,12 +5,6 @@ import * as p from './garden-parts.js';
 import * as b from './garden-buildings.js';
 
 export default class Garden extends StagedWorld {
-  static camera = { distance: 16.5, height: 0.58, target: [0, 0.3, 0], orbit: 'full' };
-  static theme = {
-    light: { sky: '#dfe9f3', hemi: 1.4, sun: '#fff4e0', sunIntensity: 2.2 },
-    dark: { sky: '#1d2433', hemi: 0.8, sun: '#ffd2a8', sunIntensity: 1.4 },
-  };
-
   constructor(scene) {
     super(scene, getWorld('garden').stages, {
       island: p.island(),

@@ -4,12 +4,6 @@ import { getWorld } from './worlds.js';
 import * as p from './botanical-parts.js';
 
 export default class Botanical extends StagedWorld {
-  static camera = { distance: 15.5, height: 0.62, target: [0, -0.2, 0], orbit: 'full' };
-  static theme = {
-    light: { sky: '#e3eef7', hemi: 1.45, sun: '#fff6e6', sunIntensity: 2.2 },
-    dark: { sky: '#1b2333', hemi: 0.8, sun: '#ffd8b0', sunIntensity: 1.3 },
-  };
-
   constructor(scene) {
     super(scene, getWorld('botanical').stages, {
       ground: p.ground(),

@@ -12,12 +12,14 @@
 .app-header-inner {
   padding-block: var(--space-5) var(--space-4);
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-4);
 }
 
 .app-heading {
+  flex: 1 1 24em;
   min-width: 0;
 }
 
@@ -339,14 +341,14 @@
 }
 
 /* 一時停止は2本の縦棒、再開は右向きの三角 */
-.btn-icon-pause {
+.btn-icon.btn-icon-pause {
   width: 12px;
   height: 14px;
   border-radius: 1px;
   background: linear-gradient(to right, currentColor 0 35%, transparent 35% 65%, currentColor 65% 100%);
 }
 
-.is-paused .btn-icon-pause {
+.is-paused .btn-icon.btn-icon-pause {
   width: 0;
   height: 0;
   border-radius: 0;
@@ -728,39 +730,65 @@ progress::-moz-progress-bar {
   color: var(--md-on-surface-variant);
 }
 
-/* ===== 勉強の庭 ===== */
-.world {
+/* ===== 育てている島のカード ===== */
+.world-card {
+  position: relative;
   display: grid;
-  gap: var(--space-4);
-  padding: var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   border-radius: var(--corner-large);
   background: var(--md-surface-container);
 }
 
-@media (min-width: 720px) {
-  .world {
-    grid-template-columns: minmax(0, 1.6fr) minmax(14em, 1fr);
-    align-items: center;
-  }
+.world-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.world-view {
-  position: relative;
+.world-card-eyebrow {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
 }
 
-.world-canvas {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: calc(var(--corner-large) - var(--space-3));
-  background: var(--md-surface-container-high);
+.world-card-title {
+  margin-top: var(--space-1);
+  font: var(--type-title-large);
+  font-weight: 600;
 }
 
-.world-news {
-  top: var(--space-2);
-  left: var(--space-2);
+.world-card-stage {
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.world-card-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.world-card-meta dt {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.world-card-meta dd {
+  margin: var(--space-1) 0 0;
+  font: var(--type-title-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.world-card-news {
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--corner-full);
   background: var(--md-tertiary-container);
   color: var(--md-on-tertiary-container);
+  font: var(--type-label-large);
 }
 
 .world-news-in {
@@ -774,46 +802,34 @@ progress::-moz-progress-bar {
   }
 }
 
-.world-info {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-3);
-}
-
-.world-title {
-  font: var(--type-title-medium);
-  font-weight: 600;
-}
-
-.world-stage {
-  margin-top: var(--space-1);
-  font: var(--type-body-medium);
-  color: var(--md-on-surface-variant);
-}
-
-.world-backup {
+/* ===== ページの切り替え ===== */
+.app-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-inline: calc(var(--space-3) * -1);
+  gap: var(--space-1);
+  padding: var(--space-1);
+  margin-left: auto;
+  border-radius: var(--corner-full);
+  background: var(--md-surface-container);
 }
 
-.world-meta {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-}
-
-.world-meta dt {
-  font: var(--type-label-medium);
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--corner-full);
   color: var(--md-on-surface-variant);
+  font: var(--type-label-large);
+  text-decoration: none;
 }
 
-.world-meta dd {
-  margin: var(--space-1) 0 0;
-  font: var(--type-title-large);
-  font-variant-numeric: tabular-nums;
+.app-nav-link:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.app-nav-link[aria-current="page"] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
 }
 
 /* ===== ヒント（右下の ?） ===== */

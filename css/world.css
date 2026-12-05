@@ -1,0 +1,439 @@
+/* ワールドページ：画面いっぱいの 3D と、その上に重ねる操作 */
+
+.world-page {
+  overflow: hidden;
+  height: 100dvh;
+  padding: 0;
+  background: var(--md-surface);
+}
+
+.wp-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.wp-canvas:active {
+  cursor: grabbing;
+}
+
+.wp-canvas:focus-visible {
+  outline-offset: -4px;
+}
+
+/* ===== 上の見出し ===== */
+.wp-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding:
+    calc(var(--space-5) + env(safe-area-inset-top))
+    calc(var(--space-5) + env(safe-area-inset-right))
+    var(--space-6)
+    calc(var(--space-5) + env(safe-area-inset-left));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--md-surface) 70%, transparent), transparent);
+  pointer-events: none;
+}
+
+.wp-header > * {
+  pointer-events: auto;
+}
+
+.wp-title {
+  font: var(--type-headline-small);
+  font-weight: 700;
+}
+
+.wp-summary {
+  margin-top: var(--space-1);
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-banners {
+  position: fixed;
+  top: 96px;
+  left: 50%;
+  z-index: 8;
+  width: min(640px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  padding: 0;
+}
+
+/* ===== 島の名札 ===== */
+.wp-labels {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wp-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--corner-medium);
+  background: color-mix(in srgb, var(--md-surface-container-highest) 86%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--md-on-surface);
+  font: var(--type-label-large);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  translate: -50% -100%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  transition: opacity var(--motion-short) var(--ease-standard);
+}
+
+.wp-label small {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-label[data-state="active"] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.wp-label[data-state="active"] small {
+  color: inherit;
+}
+
+.wp-label[data-state="mystery"] {
+  background: color-mix(in srgb, var(--md-tertiary-container) 90%, transparent);
+  color: var(--md-on-tertiary-container);
+}
+
+/* ===== 下の操作バー ===== */
+.wp-toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+
+.wp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--md-on-surface);
+  font: var(--type-label-large);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16), 0 4px 10px rgb(0 0 0 / 0.1);
+  cursor: pointer;
+}
+
+button.wp-pill:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
+}
+
+.wp-zoom,
+.wp-time {
+  padding: 0 var(--space-1);
+  gap: 0;
+  cursor: default;
+}
+
+.wp-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--corner-full);
+  background: transparent;
+  color: inherit;
+  font: var(--type-title-medium);
+  cursor: pointer;
+}
+
+.wp-icon-btn:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+.wp-seg {
+  display: inline-flex;
+}
+
+.wp-seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wp-seg span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 var(--space-2);
+  border-radius: var(--corner-full);
+  cursor: pointer;
+}
+
+.wp-seg input:checked + span {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.wp-seg input:focus-visible + span {
+  outline: 3px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
+.wp-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: grid;
+  min-width: 220px;
+  padding: var(--space-2) 0;
+  border-radius: var(--corner-medium);
+  background: var(--md-surface-container-high);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18), 0 8px 20px rgb(0 0 0 / 0.14);
+}
+
+.wp-menu-item {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--md-on-surface);
+  font: var(--type-body-large);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wp-menu-item:hover,
+.wp-menu-item:focus-visible {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+
+/* ===== シート（広い画面は右、狭い画面は下から） ===== */
+.wp-sheet {
+  position: fixed;
+  z-index: 7;
+  right: calc(var(--space-5) + env(safe-area-inset-right));
+  top: 96px;
+  bottom: 96px;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--corner-extra-large);
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18), 0 12px 32px rgb(0 0 0 / 0.16);
+  animation: sheet-in var(--motion-long) var(--ease-emphasized-decelerate);
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 719px) {
+  .wp-sheet {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    max-height: 70dvh;
+    border-radius: var(--corner-extra-large) var(--corner-extra-large) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: sheet-up;
+  }
+
+  @keyframes sheet-up {
+    from {
+      transform: translateY(32px);
+      opacity: 0;
+    }
+  }
+
+  .wp-time {
+    order: 3;
+  }
+}
+
+.wp-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4) var(--space-3) var(--space-5);
+}
+
+.wp-eyebrow {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-sheet-title {
+  margin-top: var(--space-1);
+  font: var(--type-headline-small);
+  font-weight: 600;
+}
+
+.wp-close {
+  background: var(--md-surface-container-highest);
+}
+
+.wp-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.wp-stats {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+
+.wp-stats dt {
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-stats dd {
+  margin: var(--space-1) 0 0;
+  font: var(--type-title-large);
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-text {
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+/* 段階の一覧 */
+.wp-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.wp-timeline li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--corner-small);
+  font: var(--type-body-medium);
+}
+
+.wp-timeline li[data-state="done"] {
+  color: var(--md-on-surface-variant);
+}
+
+.wp-timeline li[data-state="current"] {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-weight: 600;
+}
+
+.wp-timeline li[data-state="todo"] {
+  color: var(--md-on-surface-variant);
+  opacity: 0.75;
+}
+
+.wp-timeline .mark {
+  text-align: center;
+}
+
+.wp-timeline time {
+  font: var(--type-label-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 島・ワールドのカード（一覧と、新しい島を選ぶとき） */
+.wp-cards {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.wp-card {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--corner-medium);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  text-align: left;
+  font: var(--type-title-medium);
+  cursor: pointer;
+}
+
+.wp-card:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
+}
+
+.wp-card small {
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+.wp-card[data-state="active"] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.wp-card[data-state="active"] small {
+  color: inherit;
+}
+
+.wp-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-sheet {
+    animation-name: fade-in;
+  }
+}

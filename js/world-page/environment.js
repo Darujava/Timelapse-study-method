@@ -1,0 +1,114 @@
+// ワールドページの環境：海・空・雲・星と、時間帯（朝・昼・夕・夜）
+import { THREE, rng } from '../world/kit.js';
+
+export const TIMES = {
+  morning: { label: '朝', sky: '#f2d9c4', fog: '#f2d9c4', sea: '#5aa6c4', hemi: 1.15, sun: '#ffd9b0', sunIntensity: 1.9, sunPos: [30, 18, 20], stars: 0 },
+  day: { label: '昼', sky: '#cfe4f2', fog: '#cfe4f2', sea: '#3f93bf', hemi: 1.4, sun: '#ffffff', sunIntensity: 2.3, sunPos: [10, 40, 15], stars: 0 },
+  evening: { label: '夕', sky: '#e7a585', fog: '#e7a585', sea: '#4c7fa0', hemi: 0.9, sun: '#ffb27a', sunIntensity: 1.8, sunPos: [-30, 14, 10], stars: 0.2 },
+  night: { label: '夜', sky: '#101b2c', fog: '#101b2c', sea: '#1d3a55', hemi: 0.55, sun: '#a9c4ff', sunIntensity: 0.8, sunPos: [-10, 30, -20], stars: 1 },
+};
+
+// 今の時刻から時間帯を決める
+export function timeFromClock(date = new Date()) {
+  const h = date.getHours();
+  if (h >= 5 && h < 9) return 'morning';
+  if (h >= 9 && h < 16) return 'day';
+  if (h >= 16 && h < 19) return 'evening';
+  return 'night';
+}
+
+export class Environment {
+  constructor(scene) {
+    this.scene = scene;
+    this.hemi = new THREE.HemisphereLight('#ffffff', '#5a6b5a', 1.4);
+    this.sun = new THREE.DirectionalLight('#ffffff', 2.2);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
+    this.sun.shadow.bias = -0.0005;
+    scene.add(this.hemi, this.sun, this.sun.target);
+
+    // 海：頂点を少しずつ動かして波にする
+    const geo = new THREE.PlaneGeometry(420, 420, 70, 70);
+    geo.rotateX(-Math.PI / 2);
+    this.seaBase = Float32Array.from(geo.attributes.position.array);
+    this.sea = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f93bf', roughness: 0.35, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.92 }));
+    this.sea.position.y = -1.3;
+    this.sea.receiveShadow = true;
+    scene.add(this.sea);
+
+    this.clouds = this.makeClouds();
+    scene.add(this.clouds);
+    this.stars = this.makeStars();
+    scene.add(this.stars);
+    this.setTime('day');
+  }
+
+  makeClouds() {
+    const g = new THREE.Group();
+    const r = rng(7);
+    const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
+    for (let i = 0; i < 9; i++) {
+      const cloud = new THREE.Group();
+      for (let k = 0; k < 5; k++) {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4 + r() * 1.2, 1), material);
+        puff.position.set(k * 1.6 - 3, r() * 0.8, (r() - 0.5) * 1.6);
+        puff.scale.y = 0.7;
+        cloud.add(puff);
+      }
+      const a = r() * Math.PI * 2;
+      const d = 45 + r() * 50;
+      cloud.position.set(Math.cos(a) * d, 16 + r() * 10, Math.sin(a) * d);
+      cloud.userData = { speed: 0.4 + r() * 0.6 };
+      g.add(cloud);
+    }
+    return g;
+  }
+
+  makeStars() {
+    const r = rng(9);
+    const count = 500;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = r() * Math.PI * 2;
+      const e = 0.1 + r() * 1.3;
+      const d = 180;
+      positions.set([Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
+  }
+
+  setTime(key) {
+    const t = TIMES[key] ?? TIMES.day;
+    this.time = key;
+    const sky = new THREE.Color(t.sky);
+    this.scene.background = sky;
+    this.scene.fog = new THREE.Fog(t.fog, 90, 260);
+    this.hemi.intensity = t.hemi;
+    this.sun.color.set(t.sun);
+    this.sun.intensity = t.sunIntensity;
+    this.sun.position.set(...t.sunPos);
+    this.sea.material.color.set(t.sea);
+    this.stars.material.opacity = t.stars;
+    this.stars.visible = t.stars > 0;
+    this.clouds.children.forEach((c) => c.children.forEach((p) => p.material.color.set(key === 'night' ? '#55627a' : key === 'evening' ? '#f3d2c2' : '#ffffff')));
+  }
+
+  update(time, moving) {
+    if (!moving) return;
+    const pos = this.sea.geometry.attributes.position;
+    const base = this.seaBase;
+    for (let i = 0; i < pos.count; i++) {
+      const x = base[i * 3];
+      const z = base[i * 3 + 2];
+      pos.setY(i, Math.sin(x * 0.08 + time * 0.8) * 0.18 + Math.cos(z * 0.1 + time * 0.6) * 0.14);
+    }
+    pos.needsUpdate = true;
+    this.clouds.children.forEach((c) => {
+      c.position.x += c.userData.speed * 0.02;
+      if (c.position.x > 110) c.position.x = -110;
+    });
+  }
+}

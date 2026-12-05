@@ -1,7 +1,7 @@
 // 「勉強のワールド」パネル：ワールドの切り替え、育ち具合の表示、3D 表示の読み込み
 // Three.js は大きいので、表示するときにだけ読み込む
 import { WorldProgress } from './progress.js';
-import { WORLDS, getWorld, stageInfo } from './worlds.js';
+import { WORLDS, getWorld, stageInfo, scaledStages, baseMinutes } from './worlds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,7 +49,7 @@ export class WorldPanel {
     this.loading = import('./world.js')
       .then(async ({ WorldView }) => {
         this.view = new WorldView(this.el.canvas);
-        this.view.setMinutes(this.progress.minutes);
+        this.view.setMinutes(baseMinutes(getWorld(this.progress.active), this.progress.minutes));
         await this.view.setWorld(this.progress.active);
       })
       .catch((error) => {
@@ -74,7 +74,8 @@ export class WorldPanel {
     if (!this.enabled) return;
     const world = getWorld(this.progress.active);
     const minutes = this.progress.minutes;
-    const { index, current, next, progress } = stageInfo(world.stages, minutes);
+    const stages = scaledStages(world);
+    const { index, current, next, progress } = stageInfo(stages, minutes);
     const { el } = this;
 
     el.title.textContent = world.name;
@@ -84,7 +85,7 @@ export class WorldPanel {
     el.next.textContent = next ? `あと ${minutesText(Math.max(1, next.at - minutes))}` : 'すべて完成';
     el.bar.value = progress;
     // 完成までの時間（最後の段階の時間が、そのワールドの完走時間）
-    const finishAt = world.stages.at(-1).at;
+    const finishAt = stages.at(-1).at;
     el.finishLabel.textContent = `完成まで（全${minutesText(finishAt)}）`;
     el.finish.textContent = minutes >= finishAt ? '完成しました' : `あと ${minutesText(Math.max(1, finishAt - minutes))}`;
     el.canvas.setAttribute('aria-label', `${world.name}：${current.name}まで発展しています`);
@@ -98,6 +99,6 @@ export class WorldPanel {
       el.news.classList.add('world-news-in');
     }
     this.lastIndex = index;
-    this.view?.setMinutes(minutes);
+    this.view?.setMinutes(baseMinutes(world, minutes));
   }
 }

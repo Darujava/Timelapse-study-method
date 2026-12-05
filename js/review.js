@@ -1,6 +1,7 @@
 // 撮影後（書き出しモード）の画面：完成イメージ、書き出し、保存、書き出しの設定
 import { exportMp4, exportSeconds, canExport } from './exporter.js';
 import { drawClock } from './overlay.js';
+import { activeElapsed } from './recorder.js';
 import { saveVideo, canPickSaveLocation } from './save.js';
 import { escapeHtml, formatDuration, fileStamp } from './ui.js';
 
@@ -86,7 +87,7 @@ export class Review {
     const end = session.stoppedAt ?? session.startedAt;
     const short = main < settings.length;
     el.summary.textContent =
-      `${formatDuration(end - session.startedAt)} の撮影から、${Math.round(total)}秒（${session.width}×${session.height}）の動画を作ります。` +
+      `${formatDuration(activeElapsed(session, end))} の撮影から、${Math.round(total)}秒（${session.width}×${session.height}）の動画を作ります。` +
       (short ? ' 撮影が短いため、設定した長さより短くなります。' : '');
 
     el.exportButton.hidden = Boolean(this.result);
@@ -123,7 +124,7 @@ export class Review {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     image.close();
-    if (this.settings.clock) drawClock(ctx, canvas.width, canvas.height, last.t, session.startedAt, this.settings.clockPosition);
+    if (this.settings.clock) drawClock(ctx, canvas.width, canvas.height, last.t, activeElapsed(session, last.t), this.settings.clockPosition);
     canvas.toBlob((posterBlob) => {
       if (!posterBlob || key !== this.posterKey) return;
       if (this.posterUrl) URL.revokeObjectURL(this.posterUrl);

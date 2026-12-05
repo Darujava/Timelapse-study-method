@@ -54,16 +54,17 @@ export class Countdown {
     this.lastSecond = null;
   }
 
-  // startedAt から endAt までのうち、今どこまで来たか
-  update({ startedAt, endAt, now = Date.now() }) {
-    const remaining = Math.max(0, endAt - now);
-    const total = Math.max(1, endAt - startedAt);
+  // total：自動終了までの全体の長さ、remaining：残り、endAt：終了予定の時刻、paused：一時停止中か
+  update({ total, remaining, endAt, paused = false }) {
+    remaining = Math.max(0, remaining);
+    total = Math.max(1, total);
     const phase = remaining <= FINAL_MS ? 'final' : remaining <= SOON_MS ? 'soon' : 'normal';
     const text = remainingText(remaining);
 
     this.root.hidden = false;
     this.root.dataset.phase = phase;
-    this.label.textContent = phase === 'final' ? 'まもなく終了します' : phase === 'soon' ? 'まもなく終了' : '自動終了まで';
+    this.root.dataset.paused = String(paused);
+    this.label.textContent = paused ? '一時停止中（残り時間は止まっています）' : phase === 'final' ? 'まもなく終了します' : phase === 'soon' ? 'まもなく終了' : '自動終了まで';
     setDigits(this.time, text);
     this.time.setAttribute('aria-label', `残り ${text}`);
     this.end.textContent = endText(endAt);
@@ -73,7 +74,7 @@ export class Countdown {
 
     // 残り60秒：1秒ごとに数字全体を弾ませる
     const second = Math.ceil(remaining / 1000);
-    if (phase === 'final' && second !== this.lastSecond) {
+    if (phase === 'final' && !paused && second !== this.lastSecond) {
       this.time.classList.remove('time-pop');
       void this.time.offsetWidth; // アニメーションをやり直す
       this.time.classList.add('time-pop');

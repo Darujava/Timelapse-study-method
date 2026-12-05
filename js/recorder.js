@@ -51,6 +51,17 @@ export function outputSize(videoWidth, videoHeight, longEdge, aspect = videoWidt
   return { width, height: even(width / aspect) };
 }
 
+// 休憩を除いた経過時間（ミリ秒）。t の時点まで
+export function activeElapsed(session, t = Date.now()) {
+  let paused = 0;
+  for (const { start, end } of session.pauses ?? []) {
+    if (start >= t) continue;
+    paused += Math.min(end, t) - start;
+  }
+  if (session.pausedAt && session.pausedAt < t) paused += t - session.pausedAt;
+  return Math.max(0, t - session.startedAt - paused);
+}
+
 export class TimelapseRecorder {
   constructor({ store, video, canvas, onUpdate, onWarning, onAutoStop }) {
     this.store = store;
@@ -89,8 +100,18 @@ export class TimelapseRecorder {
     }
   }
 
+  // コマを撮っている（一時停止中は false）
   get recording() {
     return this.session?.state === 'recording';
+  }
+
+  get paused() {
+    return this.session?.state === 'paused';
+  }
+
+  // 撮影中か一時停止中（まだ終了していない）
+  get active() {
+    return this.recording || this.paused;
   }
 
   // 撮影に Worker を使っているか（画面に出す用）
@@ -132,7 +153,8 @@ export class TimelapseRecorder {
     }
   }
 
-  async start({ outputSeconds, longEdge, aspect, initialIntervalMs = INITIAL_INTERVAL_MS, autoStopAt = null }) {
+  // autoStop: { at, mode: 'duration' | 'clock' }。duration は一時停止した分だけ後ろにずらす
+  async start({ outputSeconds, longEdge, aspect, initialIntervalMs = INITIAL_INTERVAL_MS, autoStop = null }) {
     const { videoWidth, videoHeight } = this.video;
     if (!videoWidth || !videoHeight) throw new Error('カメラの映像がまだ届いていません');
     const { width, height } = outputSize(videoWidth, videoHeight, longEdge, aspect);
@@ -142,7 +164,11 @@ export class TimelapseRecorder {
       state: 'recording',
       startedAt: now,
       stoppedAt: null,
-      autoStopAt,
+      autoStopAt: autoStop?.at ?? null,
+      autoStopMode: autoStop?.mode ?? null,
+      autoStopTotal: autoStop ? autoStop.at - now : null,
+      pausedAt: null,
+      pauses: [], // { start, end } 休憩の時間
       intervalMs: initialIntervalMs,
       nextAt: now,
       nextId: 0,
@@ -162,7 +188,8 @@ export class TimelapseRecorder {
   }
 
   async stop() {
-    if (!this.recording) return;
+    if (!this.active) return;
+    if (this.paused) this.endPause(Date.now());
     this.timer.postMessage({ type: 'stop' });
     // 撮影中のコマの保存が終わるのを待つ
     while (this.busy) await new Promise((r) => setTimeout(r, 50));
@@ -174,6 +201,12 @@ export class TimelapseRecorder {
 
   // 保存済みの撮影データを読み込む（ページを開き直したとき）
   restore(session) {
+    session.pauses ??= [];
+    if (session.state === 'paused' && session.pausedAt) {
+      session.pauses.push({ start: session.pausedAt, end: session.pausedAt });
+      session.state = 'stopped';
+      session.stoppedAt = session.pausedAt;
+    }
     if (session.state === 'recording') {
       session.state = 'stopped';
       session.stoppedAt = session.frames.at(-1)?.t ?? session.startedAt;
@@ -187,9 +220,45 @@ export class TimelapseRecorder {
     this.session = null;
   }
 
-  tick() {
+  // 一時停止：コマを撮るのをやめる（休憩はタイムラプスに入らない）
+  async pause() {
     if (!this.recording) return;
+    while (this.busy) await new Promise((r) => setTimeout(r, 50));
+    this.session.state = 'paused';
+    this.session.pausedAt = Date.now();
+    await this.store.saveSession(this.session);
+    this.onUpdate?.(this.session);
+  }
+
+  async resume() {
+    if (!this.paused) return;
+    this.endPause(Date.now());
+    this.session.state = 'recording';
+    await this.store.saveSession(this.session);
+    this.tick();
+  }
+
+  endPause(now) {
+    const s = this.session;
+    const length = now - s.pausedAt;
+    s.pauses.push({ start: s.pausedAt, end: now });
+    s.pausedAt = null;
+    // 撮影の予定と「◯時間後に終了」を、休んだ分だけ後ろにずらす
+    s.nextAt += length;
+    if (s.autoStopAt && s.autoStopMode === 'duration') s.autoStopAt += length;
+  }
+
+  tick() {
+    if (!this.active) return;
     const now = Date.now();
+    // 一時停止中は、時刻を指定した自動終了だけ確かめる
+    if (this.paused) {
+      if (this.session.autoStopMode === 'clock' && this.session.autoStopAt && now >= this.session.autoStopAt) {
+        this.session.autoStopAt = null;
+        this.onAutoStop?.();
+      }
+      return;
+    }
     if (this.session.autoStopAt && now >= this.session.autoStopAt) {
       this.session.autoStopAt = null;
       this.onAutoStop?.();

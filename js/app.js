@@ -1,5 +1,5 @@
 import { FrameStore } from './store.js';
-import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS } from './recorder.js';
+import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS, activeElapsed } from './recorder.js';
 import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
@@ -20,6 +20,10 @@ const el = {
   meterTarget: $('meter-target'),
   lengthProgress: $('length-progress'),
   recordButton: $('record-button'),
+  pauseButton: $('pause-button'),
+  pauseLabel: $('pause-label'),
+  recLabel: $('rec-label'),
+  breakNote: $('stat-break'),
   recordLabel: $('record-label'),
   newButton: $('new-button'),
   discardButton: $('discard-button'),
@@ -139,20 +143,29 @@ function autoStopAt(now = Date.now()) {
   return at.getTime();
 }
 
-function renderAutoStop(recording) {
+function renderAutoStop(active, paused) {
   el.autoStopTime.hidden = settings.autoStop !== 'at';
-  const planned = recording ? recorder.session.autoStopAt : autoStopAt();
-  el.autoStopHelp.textContent = planned
-    ? `${clockLabel(planned)} に終了します（${formatRemaining(planned - Date.now())}）。終了したら通知します。`
-    : '撮影を始めた時点から数えます。';
+  const s = recorder.session;
+  const now = Date.now();
+  const planned = active ? s.autoStopAt : autoStopAt();
+  // 「◯時間後」は一時停止中は止まり、その分だけ終了が後ろにずれる
+  const frozen = active && paused && s.autoStopMode === 'duration';
+  const endAt = planned && frozen ? planned + (now - s.pausedAt) : planned;
+  el.autoStopHelp.textContent = endAt
+    ? `${clockLabel(endAt)} に終了します（${formatRemaining(endAt - now)}）。終了したら通知します。`
+    : settings.autoStop === 'at'
+      ? '一時停止しても、この時刻に終了します。'
+      : '撮影を始めた時点から数えます。一時停止した分だけ後ろにずれます。';
 
-  // 撮影中はプレビューにカウントダウンを出し、タブの名前にも残り時間を出す
-  if (recording && planned) {
-    const remaining = countdown.update({ startedAt: recorder.session.startedAt, endAt: planned });
-    document.title = `残り ${remainingText(remaining)}・撮影中 | タイムラプス撮影`;
+  // 撮影中はタイマーを出し、タブの名前にも残り時間を出す
+  const state = paused ? '一時停止中' : '撮影中';
+  if (active && planned) {
+    const total = s.autoStopMode === 'duration' ? s.autoStopTotal : planned - s.startedAt;
+    const remaining = countdown.update({ total, remaining: endAt - now, endAt, paused: frozen });
+    document.title = `残り ${remainingText(remaining)}・${state} | タイムラプス撮影`;
   } else {
     countdown.hide();
-    document.title = recording ? `撮影中 | タイムラプス撮影` : 'タイムラプス撮影';
+    document.title = active ? `${state} | タイムラプス撮影` : 'タイムラプス撮影';
   }
 }
 
@@ -176,11 +189,15 @@ function applySettingsOpen() {
 function render() {
   const s = recorder.session;
   const recording = recorder.recording;
+  const paused = recorder.paused;
+  const active = recording || paused;
   const count = s?.frames.length ?? 0;
-  const reviewing = !recording && count > 0;
+  const reviewing = !active && count > 0;
   const now = Date.now();
-  const end = recording ? now : s?.stoppedAt ?? s?.startedAt ?? 0;
-  const elapsed = s ? end - s.startedAt : 0;
+  const end = active ? now : s?.stoppedAt ?? s?.startedAt ?? 0;
+  // 経過時間は休憩を除いて数える
+  const elapsed = s ? activeElapsed(s, end) : 0;
+  const breakMs = s ? end - s.startedAt - elapsed : 0;
 
   el.layout.dataset.mode = reviewing ? 'review' : 'record';
   el.settingsTitle.textContent = reviewing ? '書き出しの設定' : '撮影の設定';
@@ -188,25 +205,31 @@ function render() {
   else fitPreviewToVideo();
 
   // 撮影ボタン
-  el.recordLabel.textContent = recording ? '撮影を終了' : '撮影を開始';
-  el.recordButton.classList.toggle('btn-filled', !recording);
-  el.recordButton.classList.toggle('btn-stop', recording);
-  el.recordButton.disabled = !recording && !stream;
-  el.recChip.hidden = !recording;
+  el.recordLabel.textContent = active ? '撮影を終了' : '撮影を開始';
+  el.recordButton.classList.toggle('btn-filled', !active);
+  el.recordButton.classList.toggle('btn-stop', active);
+  el.recordButton.disabled = !active && !stream;
+  el.pauseButton.hidden = !active;
+  el.pauseLabel.textContent = paused ? '再開' : '一時停止';
+  el.pauseButton.classList.toggle('is-paused', paused);
+  el.recChip.hidden = !active;
+  el.recChip.classList.toggle('chip-rec', recording);
+  el.recChip.classList.toggle('chip-paused', paused);
+  el.recLabel.textContent = paused ? '一時停止中' : '撮影中';
   el.recElapsed.textContent = formatDuration(elapsed);
 
   // 設定は撮影中・書き出し中は変えられない
-  const locked = recording || review.exporting;
-  el.settingsLock.hidden = !recording;
+  const locked = active || review.exporting;
+  el.settingsLock.hidden = !active;
   for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, el.autoStopSelect, el.autoStopTime, ...el.lengthPresets, ...el.aspectRadios]) {
     input.disabled = locked;
   }
   el.newButton.disabled = review.exporting;
   el.discardButton.disabled = review.exporting;
-  renderAutoStop(recording);
+  renderAutoStop(active, paused);
 
   // 今止めたときの長さ
-  const targetSeconds = recording ? s.outputSeconds : settings.length;
+  const targetSeconds = active ? s.outputSeconds : settings.length;
   const nowSeconds = Math.min(count, targetSeconds * OUTPUT_FPS) / OUTPUT_FPS;
   el.meterNow.textContent = Math.floor(nowSeconds);
   el.meterTarget.textContent = targetSeconds;
@@ -214,13 +237,15 @@ function render() {
 
   // 状況
   el.elapsed.textContent = formatDuration(elapsed);
+  el.breakNote.hidden = breakMs < 1000;
+  el.breakNote.textContent = `休憩 ${formatDuration(breakMs)}（含めない）`;
   el.interval.textContent = formatInterval(s?.intervalMs ?? DEBUG_INTERVAL ?? INITIAL_INTERVAL_MS);
   if (reviewing) {
     el.nextLabel.textContent = '完成する動画';
     el.next.textContent = `${Math.round(exportSeconds(s, settings.length, review.options()).total)}秒`;
   } else {
     el.nextLabel.textContent = '次に間隔が広がるまで';
-    el.next.textContent = recording ? formatRemaining(Math.max(0, s.targetFrames * 2 - count) * s.intervalMs) : '—';
+    el.next.textContent = recording ? formatRemaining(Math.max(0, s.targetFrames * 2 - count) * s.intervalMs) : paused ? '一時停止中' : '—';
   }
   el.frames.textContent = count.toLocaleString('ja-JP');
   el.missed.hidden = !s?.missed;
@@ -335,7 +360,7 @@ async function startCamera({ silent = false } = {}) {
 function onTrackEnded() {
   recorder.setTrack(null);
   el.previewEmpty.hidden = false;
-  if (!recorder.recording) {
+  if (!recorder.active) {
     stream = null;
     el.previewEmptyText.textContent = 'カメラが切れました';
     el.cameraStartButton.hidden = false;
@@ -351,7 +376,7 @@ function onTrackEnded() {
   });
   clearInterval(reconnectTimer);
   reconnectTimer = setInterval(async () => {
-    if (!recorder.recording) return clearInterval(reconnectTimer);
+    if (!recorder.active) return clearInterval(reconnectTimer);
     if (await startCamera({ silent: true })) {
       clearInterval(reconnectTimer);
       banners.remove('reconnect');
@@ -390,7 +415,7 @@ async function discardRecording({ ask = true } = {}) {
 }
 
 async function finishRecording({ auto = false } = {}) {
-  if (!recorder.recording) return;
+  if (!recorder.active) return;
   await recorder.stop();
   clearInterval(reconnectTimer);
   banners.remove('reconnect');
@@ -407,7 +432,7 @@ async function finishRecording({ auto = false } = {}) {
 }
 
 async function toggleRecording() {
-  if (recorder.recording) {
+  if (recorder.active) {
     const ok = await confirm({
       heading: '撮影を終了しますか？',
       body: '終了すると、この撮影の続きは撮れません。撮ったコマは書き出せます。',
@@ -422,13 +447,25 @@ async function toggleRecording() {
       longEdge: Number(el.qualitySelect.value),
       aspect: 1 / ASPECTS[settings.aspect],
       initialIntervalMs: DEBUG_INTERVAL,
-      autoStopAt: autoStopAt(),
+      autoStop: settings.autoStop ? { at: autoStopAt(), mode: settings.autoStop === 'at' ? 'clock' : 'duration' } : null,
     });
     missedWhenHidden = 0;
     banners.remove('auto-stop');
     await requestWakeLock();
   } catch (error) {
     banners.show('record', { kind: 'warning', html: `<strong>撮影を始められませんでした。</strong> ${escapeHtml(error.message)}` });
+  }
+  render();
+}
+
+// 一時停止と再開。休憩中はコマを撮らず、経過時間にも数えない
+async function togglePause() {
+  if (recorder.paused) {
+    await recorder.resume();
+    await requestWakeLock();
+  } else {
+    await recorder.pause();
+    releaseWakeLock();
   }
   render();
 }
@@ -536,34 +573,35 @@ el.video.addEventListener('loadedmetadata', fitPreviewToVideo);
 el.video.addEventListener('resize', fitPreviewToVideo);
 el.cameraStartButton.addEventListener('click', () => startCamera());
 el.recordButton.addEventListener('click', toggleRecording);
+el.pauseButton.addEventListener('click', togglePause);
 el.newButton.addEventListener('click', startNewRecording);
 el.discardButton.addEventListener('click', () => discardRecording());
 
 document.addEventListener('visibilitychange', () => {
-  if (!recorder.recording) return;
+  if (!recorder.active) return;
   if (document.hidden) {
     missedWhenHidden = recorder.session.missed;
     return;
   }
-  requestWakeLock();
+  if (recorder.recording) requestWakeLock();
   if (recorder.session.missed > missedWhenHidden) {
     banners.show('hidden', { html: 'タブが隠れている間に、撮れなかったコマがありました。撮影中はこのタブを表示したままにするのがいちばん確実です。' });
   }
 });
 
 window.addEventListener('beforeunload', (event) => {
-  if (recorder.recording) event.preventDefault();
+  if (recorder.active) event.preventDefault();
 });
 
 navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
-  if (recorder.recording) return; // 撮影中は切断時の再接続処理に任せる
+  if (recorder.active) return; // 撮影中は切断時の再接続処理に任せる
   const current = el.cameraSelect.value;
   await listCameras();
   if (current) el.cameraSelect.value = current;
 });
 
 // 経過時間や「あと何分」の表示を進める
-setInterval(() => (recorder.recording || el.layout.dataset.mode === 'record') && render(), 1000);
+setInterval(() => (recorder.active || el.layout.dataset.mode === 'record') && render(), 1000);
 
 // ===== 起動 =====
 async function cameraAlreadyAllowed() {
@@ -600,7 +638,7 @@ async function init() {
   await store.open();
   const saved = await store.loadSession();
   if (saved?.frames?.length) {
-    const interrupted = saved.state === 'recording';
+    const interrupted = saved.state === 'recording' || saved.state === 'paused';
     recorder.restore(saved);
     banners.show('restore', {
       html: interrupted

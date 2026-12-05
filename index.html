@@ -7,41 +7,41 @@
   <meta name="description" content="Webカメラでタイムラプスを撮影し、ブラウザだけでMP4に書き出すツール">
   <title>タイムラプス撮影</title>
   <!-- version:start（tools/stamp_version.py が書き換える） -->
-  <link rel="stylesheet" href="css/tokens.css?v=6e305043d7">
-  <link rel="stylesheet" href="css/controls.css?v=6e305043d7">
-  <link rel="stylesheet" href="css/style.css?v=6e305043d7">
+  <link rel="stylesheet" href="css/tokens.css?v=f89081a055">
+  <link rel="stylesheet" href="css/controls.css?v=f89081a055">
+  <link rel="stylesheet" href="css/style.css?v=f89081a055">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=6e305043d7",
-      "./js/capture-worker.js": "./js/capture-worker.js?v=6e305043d7",
-      "./js/countdown.js": "./js/countdown.js?v=6e305043d7",
-      "./js/exporter.js": "./js/exporter.js?v=6e305043d7",
-      "./js/overlay.js": "./js/overlay.js?v=6e305043d7",
-      "./js/recorder.js": "./js/recorder.js?v=6e305043d7",
-      "./js/review.js": "./js/review.js?v=6e305043d7",
-      "./js/save.js": "./js/save.js?v=6e305043d7",
-      "./js/store.js": "./js/store.js?v=6e305043d7",
-      "./js/timer-worker.js": "./js/timer-worker.js?v=6e305043d7",
-      "./js/ui.js": "./js/ui.js?v=6e305043d7",
-      "./js/world/aquarium-parts.js": "./js/world/aquarium-parts.js?v=6e305043d7",
-      "./js/world/aquarium.js": "./js/world/aquarium.js?v=6e305043d7",
-      "./js/world/botanical-parts.js": "./js/world/botanical-parts.js?v=6e305043d7",
-      "./js/world/botanical.js": "./js/world/botanical.js?v=6e305043d7",
-      "./js/world/garden-buildings.js": "./js/world/garden-buildings.js?v=6e305043d7",
-      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=6e305043d7",
-      "./js/world/garden.js": "./js/world/garden.js?v=6e305043d7",
-      "./js/world/kit.js": "./js/world/kit.js?v=6e305043d7",
-      "./js/world/panel.js": "./js/world/panel.js?v=6e305043d7",
-      "./js/world/progress.js": "./js/world/progress.js?v=6e305043d7",
-      "./js/world/world.js": "./js/world/world.js?v=6e305043d7",
-      "./js/world/worlds.js": "./js/world/worlds.js?v=6e305043d7",
-      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=6e305043d7",
-      "./vendor/three.js": "./vendor/three.js?v=6e305043d7"
+      "./js/app.js": "./js/app.js?v=f89081a055",
+      "./js/capture-worker.js": "./js/capture-worker.js?v=f89081a055",
+      "./js/countdown.js": "./js/countdown.js?v=f89081a055",
+      "./js/exporter.js": "./js/exporter.js?v=f89081a055",
+      "./js/overlay.js": "./js/overlay.js?v=f89081a055",
+      "./js/recorder.js": "./js/recorder.js?v=f89081a055",
+      "./js/review.js": "./js/review.js?v=f89081a055",
+      "./js/save.js": "./js/save.js?v=f89081a055",
+      "./js/store.js": "./js/store.js?v=f89081a055",
+      "./js/timer-worker.js": "./js/timer-worker.js?v=f89081a055",
+      "./js/ui.js": "./js/ui.js?v=f89081a055",
+      "./js/world/aquarium-parts.js": "./js/world/aquarium-parts.js?v=f89081a055",
+      "./js/world/aquarium.js": "./js/world/aquarium.js?v=f89081a055",
+      "./js/world/botanical-parts.js": "./js/world/botanical-parts.js?v=f89081a055",
+      "./js/world/botanical.js": "./js/world/botanical.js?v=f89081a055",
+      "./js/world/garden-buildings.js": "./js/world/garden-buildings.js?v=f89081a055",
+      "./js/world/garden-parts.js": "./js/world/garden-parts.js?v=f89081a055",
+      "./js/world/garden.js": "./js/world/garden.js?v=f89081a055",
+      "./js/world/kit.js": "./js/world/kit.js?v=f89081a055",
+      "./js/world/panel.js": "./js/world/panel.js?v=f89081a055",
+      "./js/world/progress.js": "./js/world/progress.js?v=f89081a055",
+      "./js/world/world.js": "./js/world/world.js?v=f89081a055",
+      "./js/world/worlds.js": "./js/world/worlds.js?v=f89081a055",
+      "./vendor/mp4-muxer.mjs": "./vendor/mp4-muxer.mjs?v=f89081a055",
+      "./vendor/three.js": "./vendor/three.js?v=f89081a055"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=6e305043d7"></script>
+  <script type="module" src="js/app.js?v=f89081a055"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -76,7 +76,7 @@
           </div>
           <div id="rec-chip" class="chip chip-rec" hidden>
             <span class="rec-dot" aria-hidden="true"></span>
-            <span>撮影中</span>
+            <span id="rec-label">撮影中</span>
             <span id="rec-elapsed" class="chip-time">0:00:00</span>
           </div>
 
@@ -100,6 +100,10 @@
             </div>
             <progress id="length-progress" max="1" value="0" aria-label="設定した長さに対して、今止めたときの動画の長さ"></progress>
           </div>
+          <button id="pause-button" type="button" class="btn btn-tonal btn-pause" hidden>
+            <span class="btn-icon btn-icon-pause" aria-hidden="true"></span>
+            <span id="pause-label">一時停止</span>
+          </button>
           <button id="record-button" type="button" class="btn btn-filled btn-record" disabled>
             <span class="btn-icon" aria-hidden="true"></span>
             <span id="record-label">撮影を開始</span>
@@ -124,6 +128,7 @@
           <div class="stat">
             <dt>経過時間</dt>
             <dd id="stat-elapsed">0:00:00</dd>
+            <p id="stat-break" class="stat-note stat-note-neutral" hidden></p>
           </div>
           <div class="stat">
             <dt>撮影間隔</dt>
@@ -194,7 +199,7 @@
             </div>
           </dl>
           <progress id="world-progress" max="1" value="0" aria-labelledby="world-next-label"></progress>
-          <p id="world-help" class="field-help">撮影した時間は、選んでいるワールドに貯まります。どのワールドも撮影時間の合計10時間で完成し、育ち具合はワールドごとに保存されます。</p>
+          <p id="world-help" class="field-help">撮影した時間は、選んでいるワールドに貯まります。完成までの時間は、植物園が5時間、日本庭園が10時間、水族館が20時間です。育ち具合はワールドごとに保存されます。</p>
         </div>
       </section>
     </div>
@@ -340,10 +345,10 @@
     </ul>
     <h3 class="help-heading">勉強のワールド</h3>
     <ul class="tips-list">
-      <li>撮影した時間の合計で、選んだワールドが少しずつ発展します。10時間で完成します。</li>
-      <li>日本庭園：苔、枯山水、池、桜、竹垣、鯉、太鼓橋、松、茶室、五重塔…</li>
-      <li>水族館：水草、サンゴ、小魚の群れ（時間とともに増える）、クマノミ、エイ、クラゲ、ウミガメ、マンタ、ジンベエザメ…</li>
-      <li>植物園：チューリップ、ひまわり、噴水、バラのアーチ、温室、ヤシ、サボテン、蝶…</li>
+      <li>撮影した時間の合計で、選んだワールドが少しずつ発展します。一時停止している間は育ちません。</li>
+      <li>日本庭園（10時間で完成）：苔、枯山水、池、桜、竹垣、鯉、太鼓橋、松、茶室、五重塔…</li>
+      <li>水族館（20時間で完成）：水草、サンゴ、小魚の群れ（時間とともに増える）、クマノミ、エイ、クラゲ、ウミガメ、マンタ、ジンベエザメ…</li>
+      <li>植物園（5時間で完成）：チューリップ、ひまわり、噴水、バラのアーチ、温室、ヤシ、サボテン、蝶…</li>
       <li>育ち具合はワールドごとに、このブラウザに保存されます。</li>
     </ul>
     <form method="dialog" class="dialog-actions">

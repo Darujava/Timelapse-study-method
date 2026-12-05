@@ -1,10 +1,12 @@
 // ワールドの一覧と発展段階（Three.js を読み込まずに使えるよう、ここに分けて置く）
-// at：その段階になる、そのワールドでの累計の勉強時間（分）
+// hours：完成までの勉強時間。stages の at は「10時間で完成」とした基準の分数で書き、
+// 実際の時間は hours に合わせて伸び縮みさせる（scaledStages）
 
 export const WORLDS = [
   {
     id: 'garden',
     name: '日本庭園',
+    hours: 10,
     stages: [
       { at: 0, key: 'island', name: '更地', note: '撮影すると、ここに庭が育ちます' },
       { at: 5, key: 'moss', name: '苔と芝', note: '地面に苔と芝が広がりました' },
@@ -27,6 +29,7 @@ export const WORLDS = [
   {
     id: 'aquarium',
     name: '水族館',
+    hours: 20,
     stages: [
       { at: 0, key: 'tank', name: '空の水槽', note: '撮影すると、水槽ににぎわいが生まれます' },
       { at: 5, key: 'water', name: '水と砂', note: '水が張られ、砂が敷かれました' },
@@ -46,6 +49,7 @@ export const WORLDS = [
   {
     id: 'botanical',
     name: '植物園',
+    hours: 5,
     stages: [
       { at: 0, key: 'ground', name: '更地', note: '撮影すると、ここに植物園が育ちます' },
       { at: 5, key: 'beds', name: '花壇', note: '花壇と小道ができました' },
@@ -63,6 +67,19 @@ export const WORLDS = [
     ],
   },
 ];
+
+const BASE_HOURS = 10;
+
+// 実際の勉強時間（分）での段階
+export function scaledStages(world) {
+  const k = world.hours / BASE_HOURS;
+  return world.stages.map((s) => ({ ...s, at: Math.round(s.at * k) }));
+}
+
+// 実際の勉強時間（分）を、3D 側で使う基準の分数に直す
+export function baseMinutes(world, minutes) {
+  return (minutes * BASE_HOURS) / world.hours;
+}
 
 export function getWorld(id) {
   return WORLDS.find((w) => w.id === id) ?? WORLDS[0];

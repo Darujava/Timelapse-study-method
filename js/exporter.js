@@ -2,6 +2,7 @@
 // すべてブラウザの中で処理し、映像はどこにも送らない。
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
 import { drawClock, drawCard, introText, outroText } from './overlay.js';
+import { activeElapsed } from './recorder.js';
 
 // H.264 のプロファイル候補（上から順に試す）
 const CODECS = [
@@ -144,11 +145,13 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
         image.close();
       }
       // コマが欠けていたら直前の絵をそのまま使う
-      if (options.clock?.enabled) drawClock(ctx, width, height, frames[i].t, session.startedAt, options.clock.position);
+      if (options.clock?.enabled) drawClock(ctx, width, height, frames[i].t, activeElapsed(session, frames[i].t), options.clock.position);
       await emit();
     }
 
-    const outro = outroText(session);
+    const end = session.stoppedAt ?? frames.at(-1).t;
+    const active = activeElapsed(session, end);
+    const outro = outroText(session, active, end - session.startedAt - active);
     for (let i = 0; i < outroCount; i++) {
       drawCard(ctx, width, height, outro, i, outroCount);
       await emit();

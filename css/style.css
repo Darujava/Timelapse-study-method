@@ -206,6 +206,17 @@
   color: var(--md-on-error-container);
 }
 
+.chip-paused {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.chip-paused .rec-dot {
+  animation: none;
+  border-radius: 2px;
+  width: 8px;
+}
+
 .chip-time {
   font-variant-numeric: tabular-nums;
 }
@@ -307,10 +318,42 @@
     flex-wrap: nowrap;
   }
 
+  .btn-pause,
+  .btn-pause + .btn-record {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .review-actions .btn-record {
     flex: 1 1 auto;
     min-width: 0;
   }
+}
+
+.btn-pause {
+  flex: 0 0 auto;
+  min-width: 140px;
+  min-height: 56px;
+  gap: var(--space-2);
+  font: var(--type-title-medium);
+}
+
+/* 一時停止は2本の縦棒、再開は右向きの三角 */
+.btn-icon-pause {
+  width: 12px;
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(to right, currentColor 0 35%, transparent 35% 65%, currentColor 65% 100%);
+}
+
+.is-paused .btn-icon-pause {
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: none;
+  border-style: solid;
+  border-width: 7px 0 7px 12px;
+  border-color: transparent transparent transparent currentColor;
 }
 
 .btn-icon {
@@ -427,6 +470,12 @@
 /* 変わった桁だけ、下から入ってくる */
 .digit-in {
   animation: digit-in var(--motion-medium) var(--ease-emphasized-decelerate);
+}
+
+/* 一時停止中：リングと数字を少し薄くして、止まっていることを示す */
+.countdown[data-paused="true"] .countdown-time,
+.countdown[data-paused="true"] .countdown-value {
+  opacity: 0.55;
 }
 
 /* 残り60秒：1秒ごとに数字全体が少し弾む */
@@ -572,6 +621,10 @@
   margin: var(--space-1) 0 0;
   font: var(--type-title-large);
   font-variant-numeric: tabular-nums;
+}
+
+.stat-note-neutral {
+  color: var(--md-on-surface-variant) !important;
 }
 
 .stat-note {

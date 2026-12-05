@@ -32,12 +32,13 @@ function dateText(time) {
 }
 
 // 時刻と経過時間を隅に描く。position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
-export function drawClock(ctx, width, height, time, startedAt, position = 'bottom-right') {
+// elapsedMs：休憩を除いた経過時間
+export function drawClock(ctx, width, height, time, elapsedMs, position = 'bottom-right') {
   const size = Math.round(height * 0.04);
   const pad = Math.round(size * 0.6);
   const margin = Math.round(height * 0.03);
   const clock = clockText(time);
-  const elapsed = `経過 ${elapsedText(time - startedAt)}`;
+  const elapsed = `経過 ${elapsedText(elapsedMs)}`;
 
   ctx.save();
   ctx.textBaseline = 'middle';
@@ -74,11 +75,14 @@ export function introText(session, title) {
   };
 }
 
-export function outroText(session) {
+// activeMs：休憩を除いた勉強時間、breakMs：休憩の合計
+export function outroText(session, activeMs, breakMs = 0) {
   const end = session.stoppedAt ?? session.frames.at(-1)?.t ?? session.startedAt;
+  const lines = [`${clockText(session.startedAt)} → ${clockText(end)}`];
+  if (breakMs >= 60000) lines.push(`休憩 ${durationText(breakMs)}をのぞく`);
   return {
-    title: `合計 ${durationText(end - session.startedAt)}`,
-    lines: [`${clockText(session.startedAt)} → ${clockText(end)}`],
+    title: `合計 ${durationText(activeMs)}`,
+    lines,
   };
 }
 

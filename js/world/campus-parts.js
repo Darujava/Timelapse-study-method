@@ -79,6 +79,15 @@ export function green() {
     .filter((p) => !insideBuilding(p, 2) && !(p[0] < 0 && Math.abs(p[1] - GATE_Z) < 9))
     .map(([x, z]) => ({ position: [x * S, 0.12, z * S], scale: [0.22 + r() * 0.1, 0.16, 0.22 + r() * 0.1], color: r() > 0.5 ? '#4f8a3a' : '#5d9a44' }));
   g.add(instanced(new THREE.SphereGeometry(1, 10, 8), mat('#ffffff'), bushes));
+  // 構内の針葉樹
+  const conifers = [[-60, -2], [20, -45], [60, 5], [-20, 45], [-66, 2], [26, -41]];
+  const trunks = conifers.map(([x, z]) => ({ position: [x * S, 0.12, z * S] }));
+  const crowns = [];
+  conifers.forEach(([x, z], i) => {
+    for (let k = 0; k < 3; k++) crowns.push({ position: [x * S, 0.32 + k * 0.2, z * S], scale: [0.2 - k * 0.05, 0.32, 0.2 - k * 0.05], rotation: [0, i + k, 0] });
+  });
+  g.add(instanced(new THREE.CylinderGeometry(0.025, 0.035, 0.2, 6), mat('#5a4636'), trunks));
+  g.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat('#2f5d3a', { flatShading: true }), crowns));
   return g;
 }
 
@@ -294,7 +303,7 @@ export function gate() {
   return g;
 }
 
-// 完成：北の校舎の正面に時計、構内に街灯
+// 完成：北の校舎の正面に時計
 export function completion() {
   const g = group();
   const north = CAMPUS.buildings.find((b) => b.group === 'wingNorth');
@@ -313,9 +322,7 @@ export function completion() {
   const minutePivot = group(0, 0, 0, minute);
   clock.add(hourPivot, minutePivot);
   g.add(clock);
-  for (const [x, z] of [[-60, -2], [20, -45], [60, 5], [-20, 45]]) {
-    g.add(beam([x * S, 0.06, z * S], [x * S, 0.8, z * S], 0.02, mat('#2c2f33')), mesh(new THREE.SphereGeometry(0.06, 10, 8), mat('#fff3d0', { emissive: '#ffc870', emissiveIntensity: 1.3 }), x * S, 0.84, z * S));
-  }
+
   g.userData = { hourPivot, minutePivot };
   return g;
 }

@@ -6,7 +6,7 @@ import { isComplete } from '../world/progress.js';
 import { minutesText } from '../world/card.js';
 import { escapeHtml } from '../ui.js';
 
-const ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'campus'];
+const ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto', 'campus'];
 
 export class Catalog {
   constructor({ progress, preview, confirm, banners, onStart, onChanged }) {

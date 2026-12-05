@@ -87,9 +87,31 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   const hash = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
   // 建物：高さまで押し出す。gap があれば、その高さだけ空けて（線路が通る）上下に分ける
-  function building(b, { glass = false, color } = {}) {
+  // LOD2 の三角形（デシメートル）から形を作る
+  function trisGeometry(arr) {
+    const pos = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i += 3) {
+      pos[i] = arr[i] * 0.1 * S;
+      pos[i + 1] = arr[i + 1] * 0.1 * S * VY + 0.07;
+      pos[i + 2] = arr[i + 2] * 0.1 * S;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    return setWindowUV(geo);
+  }
+  const ROOFS = ['#9aa0a6', '#8c9298', '#a7a39b', '#7f868d'];
+
+  // plain：窓の模様のない、ふつうの材質（塔など）
+  function building(b, { glass = false, color, plain = false } = {}) {
     const g = group();
-    const wall = wallMat(color ?? WALLS[hash(b.id) % WALLS.length], glass);
+    const wall = plain ? mat(color ?? '#f3f1ec', { side: THREE.DoubleSide }) : wallMat(color ?? WALLS[hash(b.id) % WALLS.length], glass);
+    if (b.lod2) {
+      if (!plain) wall.side = THREE.DoubleSide;
+      if (b.lod2.wall.length) g.add(mesh(trisGeometry(b.lod2.wall), wall));
+      if (b.lod2.roof.length) g.add(mesh(trisGeometry(b.lod2.roof), plain ? wall : mat(ROOFS[hash(b.id) % ROOFS.length], { side: THREE.DoubleSide })));
+      return g;
+    }
     const Y = 0.07;
     const parts = b.gap ? [[b.base, b.gap[0]], [b.gap[1], b.h]] : [[b.base, b.h]];
     for (const [y0, y1] of parts) {
@@ -155,20 +177,24 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     hankyu: { deck: '#b9b4aa', width: 9 },
     jr: { deck: '#c2bdb3', width: 7 },
     portliner: { deck: '#d4d6d8', width: 4.5 },
+    shinkansen: { deck: '#cfccc4', width: 11 },
+    kintetsu: { deck: '#bdb7ab', width: 8 },
+    rail: { deck: '#c2bdb3', width: 6 },
   };
   function railways(lines = Object.keys(RAIL_STYLE)) {
     const g = group();
     const railMat = mat('#9aa0a6', { metalness: 0.6, roughness: 0.35 });
     const pillars = [];
     for (const r of data.rails.filter((x) => lines.includes(x.line))) {
-      const st = RAIL_STYLE[r.line];
+      const st = RAIL_STYLE[r.line] ?? RAIL_STYLE.rail;
       const y = 0.07 + r.h * S * VY;
-      g.add(along(r.pts, st.width, 0.8 * S * VY, y - 0.4 * S * VY, mat(st.deck)));
+      if (r.h < 2) g.add(along(r.pts, 3.4, 0.02, 0.08, mat('#8b8378', { flatShading: true })));
+      else g.add(along(r.pts, st.width, 0.8 * S * VY, y - 0.4 * S * VY, mat(st.deck)));
       if (r.line !== 'portliner') for (const side of [-0.75, 0.75]) g.add(along(offset(r.pts, side), 0.14, 0.012, y + 0.01, railMat));
       let acc = 0;
       for (let i = 1; i < r.pts.length; i++) {
         acc += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
-        if (acc < 14) continue;
+        if (acc < 14 || r.h < 2) continue;
         acc = 0;
         const [x, z] = r.pts[i];
         if (insideIsland([x, z], 2) && !insideBuilding([x, z])) pillars.push({ position: [x * S, 0.07 + (r.h * S * VY) / 2, z * S], scale: [1, (r.h * S * VY) / 0.2, 1] });

@@ -215,6 +215,30 @@ export const WORLDS = [
     ],
   },
   {
+    // 京都の駅前（建物の形は PLATEAU の LOD2、道路と鉄道は OpenStreetMap から）
+    id: 'kyoto',
+    previewScale: 1.15,
+    name: '古都の駅前',
+    hours: 20,
+    credit: '建物の形：国土交通省 Project PLATEAU の3D都市モデル（LOD2）を加工して作成。道路・鉄道・広場の形：© OpenStreetMap contributors',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに古都の駅前ができていきます' },
+      { at: 8, key: 'roads', name: '道路', note: '大通りと路地ができました' },
+      { at: 15, key: 'areas', name: '広場と緑', note: '駅前の広場と緑ができました' },
+      { at: 25, key: 'rails', name: '線路と新幹線の高架', note: '線路と、新幹線の高架ができました' },
+      { at: 60, key: 'low', name: '町家と低い建物', note: '低い建物が並びました' },
+      { at: 110, key: 'mid', name: '中くらいのビル', note: '中くらいのビルが建ちました' },
+      { at: 170, key: 'trees', name: '並木', note: '大通りに並木が植えられました' },
+      { at: 220, key: 'tall', name: '高いビル', note: '高いビルが建ちました' },
+      { at: 280, key: 'stationBuilding', name: '大きな駅ビル', note: '横に長い、大きな駅ビルが建ちました' },
+      { at: 350, key: 'tower', name: '白い塔', note: '駅前に、ろうそくのような白い塔が立ちました' },
+      { at: 400, key: 'lamps', name: '街灯', note: '通りに街灯が立ちました' },
+      { at: 450, key: 'trains', name: '電車と新幹線', note: '電車と新幹線が行き交うようになりました' },
+      { at: 530, key: 'people', name: '人びと', note: '駅前に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '古都の駅前が完成しました。夜にはビルの窓と街灯に明かりがともります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -245,7 +269,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

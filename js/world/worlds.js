@@ -131,6 +131,7 @@ export const WORLDS = [
   {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
+    previewScale: 1.2,
     name: '学び舎',
     hours: 15,
     special: true,

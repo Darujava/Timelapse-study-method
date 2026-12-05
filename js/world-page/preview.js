@@ -2,6 +2,7 @@
 // 群島とは別の、小さな描画を1つだけ使い回す
 import { THREE, group } from '../world/kit.js';
 import { buildWorld } from './loaders.js';
+import { getWorld } from '../world/worlds.js';
 
 export class WorldPreview {
   constructor() {
@@ -41,9 +42,15 @@ export class WorldPreview {
     this.current = null;
   }
 
-  frame(distance = 17) {
-    this.camera.position.set(distance * 0.62, distance * 0.55, distance * 0.62);
-    this.camera.lookAt(0, 0.4, 0);
+  // ほかより大きなワールドは、worlds.js の previewScale だけ離れて見る
+  frame() {
+    const scale = getWorld(this.current?.id)?.previewScale ?? 1;
+    const distance = 17.7 * scale;
+    this.target = new THREE.Vector3(0, 0.4, 0);
+    const dir = new THREE.Vector3(0.62, 0.55, 0.62).normalize();
+    this.camera.position.copy(this.target).addScaledVector(dir, distance);
+    this.camera.lookAt(this.target);
+    this.distance = distance;
   }
 
   // 完成した姿の小さな画像（図鑑の一覧用）。順番に作って、作ったものは覚えておく
@@ -53,8 +60,8 @@ export class WorldPreview {
       if (this.cache.has(id)) return this.cache.get(id);
       const wasLive = this.live;
       this.stopLive();
-      this.renderer.setSize(320, 200, false);
-      this.camera.aspect = 320 / 200;
+      this.renderer.setSize(640, 400, false);
+      this.camera.aspect = 640 / 400;
       this.camera.updateProjectionMatrix();
       await this.show(id, baseMinutes);
       this.frame();
@@ -73,20 +80,21 @@ export class WorldPreview {
   async startLive(container, id, minutes) {
     this.live = { container, id, minutes };
     container.replaceChildren(this.canvas);
-    const w = container.clientWidth || 320;
-    const h = Math.round(w * 0.62);
-    this.renderer.setSize(w, h, false);
     this.canvas.style.width = '100%';
-    this.canvas.style.height = 'auto';
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.canvas.style.height = '100%';
+    this.fit(container);
+    // シートの大きさが変わったら、描く大きさも合わせる
+    this.resizeObserver ??= new ResizeObserver(() => this.live && this.fit(this.live.container));
+    this.resizeObserver.disconnect();
+    this.resizeObserver.observe(container);
     await this.show(id, minutes);
     this.frame();
     if (!this.controls) {
       this.controls = new THREE.OrbitControls(this.camera, this.canvas);
-      Object.assign(this.controls, { enableDamping: true, enablePan: false, minDistance: 9, maxDistance: 34, maxPolarAngle: 1.35 });
+      Object.assign(this.controls, { enableDamping: true, enablePan: false, maxPolarAngle: 1.35 });
     }
-    this.controls.target.set(0, 0.4, 0);
+    Object.assign(this.controls, { minDistance: this.distance * 0.25, maxDistance: this.distance * 1.8 });
+    this.controls.target.copy(this.target);
     this.controls.update();
     if (this.running) return;
     this.running = true;
@@ -103,6 +111,14 @@ export class WorldPreview {
     requestAnimationFrame(loop);
   }
 
+  fit(container) {
+    const w = Math.max(1, container.clientWidth || 320);
+    const h = Math.max(1, container.clientHeight || Math.round(w * 0.62));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
   // 見本の育ち具合を変える（基準の分数）
   setMinutes(minutes) {
     if (this.live) this.live.minutes = minutes;
@@ -111,6 +127,7 @@ export class WorldPreview {
 
   stopLive() {
     this.live = null;
+    this.resizeObserver?.disconnect();
     this.clear();
   }
 }

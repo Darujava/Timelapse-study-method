@@ -208,6 +208,8 @@ function renderSheet() {
   el.sheet.hidden = false;
   const listy = ['list', 'catalog', 'world'].includes(sheetMode.type);
   el.listButton.setAttribute('aria-expanded', String(listy));
+  // 図鑑は大きく見られるよう、シートを広げる
+  el.sheet.dataset.size = ['catalog', 'world'].includes(sheetMode.type) ? 'wide' : '';
   if (sheetMode.type !== 'world') preview.stopLive();
   if (sheetMode.type === 'list') return renderList();
   if (sheetMode.type === 'catalog') return renderCatalog();
@@ -235,6 +237,7 @@ function renderWorldSheet(id) {
   el.sheetBody.innerHTML = '<button type="button" class="btn btn-text wp-back" data-back>← 図鑑に戻る</button><div data-world-body></div>';
   el.sheetBody.querySelector('[data-back]').addEventListener('click', () => openList('catalog'));
   catalog.renderWorld(el.sheetBody.querySelector('[data-world-body]'), id);
+  el.sheetBody.scrollTop = 0;
 }
 
 function renderIslandSheet(island) {

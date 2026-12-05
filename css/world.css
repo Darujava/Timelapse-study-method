@@ -618,10 +618,71 @@ button.wp-pill:hover:not(.wp-pill-primary) {
 
 .wp-preview {
   overflow: hidden;
-  border-radius: var(--corner-medium);
+  aspect-ratio: 16 / 10;
+  border-radius: var(--corner-large, 16px);
   background: var(--md-surface-container-highest);
-  min-height: 160px;
   touch-action: none;
+}
+
+.wp-hint {
+  margin-top: calc(var(--space-2) * -1);
+  font: var(--type-label-medium);
+  color: var(--md-on-surface-variant);
+}
+
+/* 図鑑の詳しい画面：見本と、情報 */
+.wp-detail,
+.wp-detail-view,
+.wp-detail-info {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+/* ===== 図鑑はシートを広げて大きく見せる ===== */
+@media (min-width: 720px) {
+  .wp-sheet[data-size="wide"] {
+    width: min(1080px, calc(100vw - 2 * var(--space-5)));
+    top: 88px;
+    bottom: 88px;
+  }
+
+  .wp-sheet[data-size="wide"] .wp-worlds {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: var(--space-3);
+  }
+
+  .wp-sheet[data-size="wide"] .wp-world {
+    padding: var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .wp-sheet[data-size="wide"] .wp-world-name {
+    font: var(--type-title-medium);
+  }
+}
+
+@media (min-width: 960px) {
+  .wp-sheet[data-size="wide"] .wp-detail {
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+    gap: var(--space-6, 32px);
+  }
+
+  /* 見本は、情報をスクロールしても見えたままにする */
+  .wp-sheet[data-size="wide"] .wp-detail-view {
+    position: sticky;
+    align-self: start;
+    top: 0;
+  }
+
+  .wp-sheet[data-size="wide"] .wp-preview {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 719px) {
+  .wp-sheet[data-size="wide"] {
+    max-height: 92dvh;
+  }
 }
 
 .wp-preview-canvas {

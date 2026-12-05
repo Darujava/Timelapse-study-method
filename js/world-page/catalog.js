@@ -72,11 +72,16 @@ export class Catalog {
 
     const items = stages.map((s) => `<li data-state="todo" data-at="${s.at}"><span class="mark" aria-hidden="true">○</span><span>${escapeHtml(s.name)}</span><time>${minutesText(s.at)}</time></li>`).join('');
     body.innerHTML = `
+      <div class="wp-detail">
+      <div class="wp-detail-view">
       <div class="wp-preview" data-preview></div>
+      <p class="wp-hint">ドラッグで回す・ホイールやピンチで拡大</p>
       <div class="field">
         <label for="preview-slider" class="field-label">見本の育ち具合：<span data-slider-label></span></label>
         <input id="preview-slider" class="wp-slider" type="range" min="0" max="${finish}" step="5" value="${finish}">
       </div>
+      </div>
+      <div class="wp-detail-info">
       <dl class="wp-stats">
         <div><dt>完成まで</dt><dd>${minutesText(finish)}</dd></div>
         <div><dt>状態</dt><dd>${escapeHtml(st.label)}</dd></div>
@@ -84,7 +89,9 @@ export class Catalog {
       ${action}
       <h3 class="wp-eyebrow">発展の段階</h3>
       <ol class="wp-timeline">${items}</ol>
-      ${w.credit ? `<p class="wp-text wp-credit">${escapeHtml(w.credit)}</p>` : ''}`;
+      ${w.credit ? `<p class="wp-text wp-credit">${escapeHtml(w.credit)}</p>` : ''}
+      </div>
+      </div>`;
 
     const slider = body.querySelector('#preview-slider');
     const label = body.querySelector('[data-slider-label]');

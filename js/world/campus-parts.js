@@ -79,8 +79,10 @@ export function green() {
     .filter((p) => !insideBuilding(p, 2) && !(p[0] < 0 && Math.abs(p[1] - GATE_Z) < 9))
     .map(([x, z]) => ({ position: [x * S, 0.12, z * S], scale: [0.22 + r() * 0.1, 0.16, 0.22 + r() * 0.1], color: r() > 0.5 ? '#4f8a3a' : '#5d9a44' }));
   g.add(instanced(new THREE.SphereGeometry(1, 10, 8), mat('#ffffff'), bushes));
-  // 構内の針葉樹
-  const conifers = [[-60, -2], [20, -45], [60, 5], [-20, 45], [-66, 2], [26, -41]];
+  // 針葉樹：西の特別棟の南、自転車置き場の北に並ぶ（校門からの道はあける）
+  const conifers = [];
+  for (let x = -114; x <= -56; x += 8) conifers.push([x, 31]);
+  for (let x = -94; x <= -62; x += 8) conifers.push([x, 22]);
   const trunks = conifers.map(([x, z]) => ({ position: [x * S, 0.12, z * S] }));
   const crowns = [];
   conifers.forEach(([x, z], i) => {
@@ -169,6 +171,8 @@ export function tennis() {
 
 // 建物：階ごとに「壁」と「窓の帯」を重ねる
 function building(b, { wall, roof, windowMat }) {
+  if (b.roofOnly) return canopy(b, roof);
+  if (b.group === 'gym') return gymHall(b, { wall, roof, windowMat });
   const g = group();
   const h = b.height * S * VY;
   const floors = Math.max(1, Math.round(b.height / 3.6));
@@ -179,6 +183,40 @@ function building(b, { wall, roof, windowMat }) {
     g.add(mesh(footprint(b.outline, floorH * 0.4, i * floorH + floorH * 0.6 + 0.06), windowMat));
   }
   g.add(mesh(footprint(b.outline, 0.05, h + 0.06), mat(roof)));
+  return g;
+}
+
+// 屋根だけの通路：細い柱の上に、うすい屋根（まわりの建物より低い）
+function canopy(b, roof) {
+  const g = group();
+  const h = b.height * S * VY;
+  g.add(mesh(footprint(b.outline, 0.04, h), mat(roof)));
+  const post = mat('#7a8088');
+  const outline = b.outline;
+  for (let i = 0; i < outline.length; i++) {
+    const [x1, z1] = outline[i];
+    const [x2, z2] = outline[(i + 1) % outline.length];
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const n = Math.floor(len / 5);
+    for (let k = 0; k <= n; k++) {
+      const t = n ? k / n : 0;
+      const x = (x1 + (x2 - x1) * t) * S;
+      const z = (z1 + (z2 - z1) * t) * S;
+      g.add(beam([x, 0.06, z], [x, h, z], 0.012, post, 0.012, 4));
+    }
+  }
+  return g;
+}
+
+// 体育館：高い壁の上の方にだけ窓の帯
+function gymHall(b, { wall, roof, windowMat }) {
+  const g = group();
+  const h = b.height * S * VY;
+  const wallMat = mat(wall);
+  g.add(mesh(footprint(b.outline, h * 0.66, 0.06), wallMat));
+  g.add(mesh(footprint(b.outline, h * 0.18, h * 0.66 + 0.06), windowMat));
+  g.add(mesh(footprint(b.outline, h * 0.16, h * 0.84 + 0.06), wallMat));
+  g.add(mesh(footprint(b.outline, 0.06, h + 0.06), mat(roof)));
   return g;
 }
 

@@ -340,11 +340,90 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   }
 
   // 広場（明るい舗装）と芝生
-  function areas() {
+  function areas(kinds) {
     const g = group();
-    for (const a of data.areas ?? []) {
+    for (const a of (data.areas ?? []).filter((x) => !kinds || kinds.includes(x.k))) {
       if (a.k === 'square') g.add(mesh(footprint(a.o, 0.004, 0.073), mat('#e2d9c9')));
-      if (a.k === 'grass') g.add(mesh(footprint(a.o, 0.02, 0.073), mat('#7fae5a')));
+      if (a.k === 'grass' || a.k === 'garden') g.add(mesh(footprint(a.o, 0.02, 0.073), mat('#7fae5a')));
+      if (a.k === 'forest') g.add(mesh(footprint(a.o, 0.02, 0.072), mat('#5d8a45')));
+      if (a.k === 'parking') g.add(mesh(footprint(a.o, 0.004, 0.073), mat('#8f9296')));
+      if (a.k === 'water') {
+        const w = mesh(footprint(a.o, 0.01, 0.064), mat('#4f8fbf', { roughness: 0.15, metalness: 0.1 }));
+        w.castShadow = false;
+        g.add(w);
+      }
+    }
+    return g;
+  }
+
+  // 面の中に、点をほぼ等間隔に散らす
+  function scatter(poly, step, r, margin = 0) {
+    const xs = poly.map((p) => p[0]);
+    const zs = poly.map((p) => p[1]);
+    const out = [];
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) {
+      for (let z = Math.min(...zs); z <= Math.max(...zs); z += step) {
+        const p = [x + (r() - 0.5) * step * 0.8, z + (r() - 0.5) * step * 0.8];
+        if (pointInPolygon(p, poly) && insideIsland(p, margin) && !insideBuilding(p, 1)) out.push(p);
+      }
+    }
+    return out;
+  }
+
+  // 森・並木・一本の木（丸い木と、少し細い木をまぜる）
+  function woods({ step = 7, max = 900 } = {}) {
+    const r = rng(29);
+    let spots = [];
+    for (const a of (data.areas ?? []).filter((x) => x.k === 'forest')) spots.push(...scatter(a.o, step, r, 2));
+    for (const row of data.treeRows ?? []) {
+      const path = polyline(row);
+      for (let d = 0; d < path.length; d += 6) {
+        const p = path.at(d);
+        if (insideIsland([p.x, p.z], 2)) spots.push([p.x, p.z]);
+      }
+    }
+    for (const t of data.trees ?? []) spots.push(t);
+    if (spots.length > max) spots = spots.filter((_, i) => i % Math.ceil(spots.length / max) === 0);
+    const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.16, z * S], scale: [1, 0.8, 1] }));
+    const crowns = spots.map(([x, z], i) => {
+      const s = 0.13 + r() * 0.08;
+      return { position: [x * S, 0.3 + s * 0.6, z * S], scale: [s, s * (0.8 + r() * 0.5), s], color: ['#4f7f3a', '#5f9445', '#3f6e33', '#6f9f4c'][i % 4] };
+    });
+    return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat('#6b4a36'), trunks), instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff', { flatShading: true }), crowns));
+  }
+
+  // 花壇：芝生の上に色とりどりの花
+  function flowers({ step = 3 } = {}) {
+    const r = rng(31);
+    const spots = [];
+    for (const a of (data.areas ?? []).filter((x) => x.k === 'garden')) spots.push(...scatter(a.o, step, r, 1));
+    return instanced(new THREE.SphereGeometry(1, 6, 4), mat('#ffffff'), spots.map(([x, z], i) => ({ position: [x * S, 0.1, z * S], scale: 0.035, color: ['#e94f6b', '#f2c53d', '#f08a3c', '#ffffff', '#c45ad8'][i % 5] })));
+  }
+
+  // 大きな屋根の一部（立体トラスの屋根）：高い柱の上に、上下2枚の面と縁のトラス
+  function spaceFrame({ height = 30, depth = 7.6 } = {}) {
+    const g = group();
+    const frame = mat('#c9ccd0', { metalness: 0.4, roughness: 0.5 });
+    for (const a of (data.areas ?? []).filter((x) => x.k === 'bigroof')) {
+      const y0 = 0.07 + height * S * VY;
+      const y1 = y0 + depth * S * VY;
+      for (const y of [y0, y1]) g.add(mesh(footprint(a.o, 0.4 * S, y), frame));
+      // 面の格子（上下をつなぐ斜めの部材のかわりに、細い柱を並べる）
+      const r = rng(37);
+      const nodes = scatter(a.o, 10.8, () => 0.5 + (r() - 0.5) * 0.01, 0);
+      g.add(instanced(new THREE.CylinderGeometry(0.004, 0.004, 1, 4), frame, nodes.map(([x, z]) => ({ position: [x * S, (y0 + y1) / 2, z * S], scale: [1, y1 - y0, 1] }))));
+      // 縁
+      for (let i = 0; i < a.o.length; i++) {
+        const [x1, z1] = a.o[i];
+        const [x2, z2] = a.o[(i + 1) % a.o.length];
+        for (const y of [y0, y1]) g.add(beam([x1 * S, y, z1 * S], [x2 * S, y, z2 * S], 0.008, frame, 0.008, 4));
+      }
+      // 支える柱
+      const xs = a.o.map((p) => p[0]);
+      const zs = a.o.map((p) => p[1]);
+      for (const [x, z] of [[Math.min(...xs) + 4, (Math.min(...zs) + Math.max(...zs)) / 2], [Math.max(...xs) - 4, (Math.min(...zs) + Math.max(...zs)) / 2]]) {
+        g.add(mesh(new THREE.CylinderGeometry(1.6 * S, 1.9 * S, height * S * VY, 10), mat('#d4d0c6'), x * S, 0.07 + (height * S * VY) / 2, z * S));
+      }
     }
     return g;
   }
@@ -399,5 +478,5 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
   })();
 
-  return { S, VY, data, center, areas, construction, insideIsland, insideBuilding, pointInPolygon, footprint, wallMat, setWindowUV, building, buildingsWhere, site, along, roads, railways, trains, moveTrains, trees, people, movePeople, lamps, setNight, polyline, vehicle };
+  return { S, VY, data, center, areas, construction, woods, flowers, spaceFrame, scatter, insideIsland, insideBuilding, pointInPolygon, footprint, wallMat, setWindowUV, building, buildingsWhere, site, along, roads, railways, trains, moveTrains, trees, people, movePeople, lamps, setNight, polyline, vehicle };
 }

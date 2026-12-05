@@ -189,6 +189,32 @@ export const WORLDS = [
     ],
   },
   {
+    // 万博の公園と大きな塔（公園の形は OpenStreetMap から、塔は公表されている大きさをもとにした模型）
+    id: 'expo',
+    previewScale: 1.1,
+    name: '万博の公園',
+    hours: 15,
+    credit: '公園の道・池・森・建物の形：© OpenStreetMap contributors（ODbL）。塔は公表されている大きさをもとにした模型',
+    stages: [
+      { at: 0, key: 'site', name: '更地', note: '撮影すると、ここに公園と大きな塔ができていきます' },
+      { at: 10, key: 'lawns', name: '芝生と広場', note: '芝生と広場が広がりました' },
+      { at: 25, key: 'paths', name: '散歩道', note: '公園に散歩道ができました' },
+      { at: 40, key: 'water', name: '池', note: '池に水が張られました' },
+      { at: 60, key: 'woods', name: '森', note: '森の木が育ちました' },
+      { at: 90, key: 'flowers', name: '花園', note: '花園に花が咲きました' },
+      { at: 120, key: 'buildings', name: '休憩所と門', note: '休憩所や門が建ちました' },
+      { at: 160, key: 'bigroof', name: '大屋根の一部', note: '昔の大きな屋根の一部が、高い柱の上に残っています' },
+      { at: 210, key: 'towerBase', name: '塔のすそ', note: '大きな塔のすそが立ち上がりました' },
+      { at: 270, key: 'towerBody', name: '塔の胴', note: '塔の胴が高くのびました' },
+      { at: 330, key: 'towerArms', name: '両腕', note: '塔が両腕を広げました' },
+      { at: 390, key: 'towerFaces', name: '正面と背中の顔', note: '正面に太陽の顔、背中に黒い太陽が現れました' },
+      { at: 450, key: 'golden', name: '金色の顔', note: 'てっぺんに金色の顔が輝きました' },
+      { at: 500, key: 'lamps', name: '街灯', note: '散歩道に街灯が立ちました' },
+      { at: 540, key: 'people', name: '人びと', note: '公園に人が集まってきました' },
+      { at: 600, key: 'complete', name: '完成', note: '公園が完成しました。夜は金色の顔の目が光ります' },
+    ],
+  },
+  {
     // 思い出の学び舎（建物の形は PLATEAU を加工）。順番に関係なく、最初から選べる
     id: 'campus',
     previewScale: 1.2,
@@ -219,7 +245,7 @@ export const WORLDS = [
 ];
 
 // 島が現れる順番：1つ完成させるごとに、次のワールドの島を始められるようになる
-const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya'];
+const UNLOCK_ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo'];
 export const UNLOCKS = UNLOCK_ORDER.filter((id) => WORLDS.some((w) => w.id === id)).concat(
   WORLDS.filter((w) => !w.special).map((w) => w.id).filter((id) => !UNLOCK_ORDER.includes(id)),
 );

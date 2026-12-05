@@ -11,6 +11,7 @@ export const LOADERS = {
   campus: () => import('../world/campus.js'),
   station: () => import('../world/station.js'),
   sannomiya: () => import('../world/sannomiya.js'),
+  expo: () => import('../world/expo.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）

@@ -4,7 +4,7 @@ import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js'
 import { CAMPUS } from './campus-data.js';
 
 export const S = 0.045; // 1メートルあたりの長さ
-export const GATE_Z = 26; // 校門の位置（メートル。西の縁、守衛室の少し南）
+export const GATE_Z = 24; // 校門の位置（メートル。西の縁、駐輪場の南の端と守衛室のすぐ南）
 const VY = 2.0; // 高さは見やすいよう2倍にする
 
 
@@ -279,7 +279,7 @@ function westEdgeX(z) {
 export function gate() {
   const g = group();
   const x = westEdgeX(GATE_Z) + 1.5;
-  const half = 6; // 門の幅の半分（メートル）
+  const half = 4.5; // 門の幅の半分（メートル）
   const K = 2.2; // 島の大きさでも見えるよう、門は大きめにする
   const stone = mat('#c4bcae', { flatShading: true });
   for (const dz of [-half, half]) {
@@ -290,16 +290,16 @@ export function gate() {
   // 名札（文字は入れない）
   g.add(mesh(new THREE.BoxGeometry(0.06, 1.0 * S * K, 0.5 * S * K), mat('#f1ece0'), (x - 0.7 * K) * S, 1.3 * S * K, (GATE_Z - half) * S));
   // 両側に続く塀
-  for (const [z0, z1] of [[GATE_Z - half - 14, GATE_Z - half - 0.8], [GATE_Z + half + 0.8, GATE_Z + half + 14]]) {
+  for (const [z0, z1] of [[GATE_Z - half - 6, GATE_Z - half - 0.8], [GATE_Z + half + 0.8, GATE_Z + half + 6]]) {
     g.add(mesh(new THREE.BoxGeometry(0.5 * S * K, 1.4 * S * K, (z1 - z0) * S), mat('#d6cfc1'), x * S, 0.7 * S * K, ((z0 + z1) / 2) * S));
   }
   // 引き戸の門（開けて、北側の塀に沿わせてある）
   const bars = [];
-  for (let k = 0; k < 10; k++) bars.push({ position: [(x + 0.8) * S, 0.75 * S * K, (GATE_Z + half + 1.2 + k * 0.9) * S] });
+  for (let k = 0; k < 7; k++) bars.push({ position: [(x + 0.8) * S, 0.75 * S * K, (GATE_Z + half + 1.2 + k * 0.75) * S] });
   g.add(instanced(new THREE.BoxGeometry(0.1 * S * K, 1.5 * S * K, 0.1 * S * K), mat('#4e545b'), bars));
-  g.add(beam([(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 1.2) * S], [(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 9.3) * S], 0.012, mat('#4e545b'), 0.012, 4));
+  g.add(beam([(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 1.2) * S], [(x + 0.8) * S, 1.5 * S * K, (GATE_Z + half + 5.7) * S], 0.012, mat('#4e545b'), 0.012, 4));
   // 門から中への道
-  g.add(mesh(new THREE.BoxGeometry(26 * S, 0.02, (half * 2 - 1.5) * S), mat('#a9a49a'), (x + 13) * S, 0.075, GATE_Z * S));
+  g.add(mesh(new THREE.BoxGeometry(24 * S, 0.02, (half * 2 - 2) * S), mat('#a9a49a'), (x + 12) * S, 0.075, (GATE_Z + 0.5) * S));
   return g;
 }
 

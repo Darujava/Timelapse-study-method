@@ -116,6 +116,7 @@ python3 tools/stamp_version.py
 | `js/exporter.js` | MP4への書き出しとちらつき補正 |
 | `js/store.js` | IndexedDB への保存 |
 | `js/timer-worker.js` | タブが裏にあっても遅れにくいタイマー |
+| `icons/` | ファビコン（SVG・32px）と、iPhone のホーム画面用アイコン |
 | `tools/stamp_version.py` | CSS・JS の読み込みに版の印を付ける（コミット前に実行） |
 | `js/world/station-data.js` | 駅前の街の建物（LOD2 の三角形、輪郭、高さ）と広場・道の位置 |
 | `js/world/station-parts.js`・`station-life.js`・`station.js` | 駅前の街（道・広場・建物と窓の模様／並木・銅像・路面電車・車・人／段階と動き） |

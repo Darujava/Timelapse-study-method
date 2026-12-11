@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#415f91"/>
+  <!-- タイムラプスのリング（減っていく残り時間） -->
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="5"/>
+  <path d="M32 10 A22 22 0 1 1 12.95 43" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <!-- 浮かぶ島 -->
+  <path d="M20 32 Q32 37 44 32 L36 42 Q32 45 28 42 Z" fill="#a8774f"/>
+  <ellipse cx="32" cy="31.5" rx="12" ry="4" fill="#7fbf5a"/>
+  <path d="M29 30 L32 22 L35 30 Z" fill="#2f6b3a"/>
+</svg>

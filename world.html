@@ -150,6 +150,7 @@
       <button id="backup-button" type="button" role="menuitem" class="wp-menu-item">バックアップを保存</button>
       <button id="restore-button" type="button" role="menuitem" class="wp-menu-item">バックアップから復元</button>
       <input id="restore-file" type="file" accept="application/json,.json" hidden>
+      <button id="sync-button" type="button" role="menuitem" class="wp-menu-item">ダッシュボードと連携</button>
     </div>
   </div>
 
@@ -215,6 +216,28 @@
         <button value="discard" class="btn btn-text btn-text-danger">記録しない</button>
         <button value="back" class="btn btn-text">タイマーに戻る</button>
         <button value="record" class="btn btn-filled">記録する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ダッシュボード（daru.click）への勉強記録の連携 -->
+  <dialog id="sync-dialog" class="dialog" aria-labelledby="sync-title">
+    <form id="sync-form" method="dialog">
+      <h2 id="sync-title" class="dialog-title">ダッシュボードと連携</h2>
+      <p class="dialog-text">島に数えた撮影の時間と、記録した集中タイマーの時間を、ダッシュボードの勉強記録に送ります。連携キーは、このブラウザにだけ保存します。</p>
+      <div class="field wp-dialog-field">
+        <label for="sync-url" class="field-label">ダッシュボードのアドレス</label>
+        <input id="sync-url" class="input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://daru.click">
+      </div>
+      <div class="field wp-dialog-field">
+        <label for="sync-key" class="field-label">連携キー</label>
+        <input id="sync-key" class="input" type="password" autocomplete="off" spellcheck="false" aria-describedby="sync-key-help">
+        <p id="sync-key-help" class="field-help">ダッシュボードの STUDY_INGEST_SECRET と同じ値です。空にして保存すると、連携をやめます。</p>
+      </div>
+      <p id="sync-status" class="field-help" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn btn-text">閉じる</button>
+        <button id="sync-save" value="save" class="btn btn-filled">確かめて保存</button>
       </div>
     </form>
   </dialog>

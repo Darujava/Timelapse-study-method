@@ -8,6 +8,7 @@ import { WorldProgress, isComplete, STORAGE_KEY } from '../world/progress.js';
 import { WORLDS, getWorld, scaledStages, stageInfo, finishMinutes } from '../world/worlds.js';
 import { minutesText, islandName } from '../world/card.js';
 import { saveFile } from '../save.js';
+import * as dashboardSync from '../dashboard-sync.js';
 import { escapeHtml, fileStamp, createBanners, createConfirm } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,12 @@ const el = {
   menu: $('menu'),
   backupButton: $('backup-button'),
   restoreButton: $('restore-button'),
+  syncButton: $('sync-button'),
+  syncDialog: $('sync-dialog'),
+  syncUrl: $('sync-url'),
+  syncKey: $('sync-key'),
+  syncStatus: $('sync-status'),
+  syncSave: $('sync-save'),
   restoreFile: $('restore-file'),
   focusButton: $('focus-button'),
   focusCard: $('focus-card'),
@@ -388,6 +395,59 @@ el.backupButton.addEventListener('click', async () => {
   }
 });
 
+// ===== ダッシュボードとの連携 =====
+function syncStatusText() {
+  const { key, lastResult } = dashboardSync.getConfig();
+  if (!key) return 'いまは連携していません。';
+  const pending = dashboardSync.pendingCount();
+  const parts = ['連携しています。'];
+  if (lastResult && !lastResult.ok) {
+    const why = { unauthorized: '連携キーが違うため', network: 'つながらなかったため', offline: 'オフラインのため' }[lastResult.reason] ?? 'エラーのため';
+    parts.push(`前回は${why}送れませんでした。`);
+  }
+  if (pending) parts.push(`まだ送っていない記録が ${pending} 件あります。`);
+  return parts.join('');
+}
+
+el.syncButton.addEventListener('click', () => {
+  setMenu(false);
+  const { url, key } = dashboardSync.getConfig();
+  el.syncUrl.value = url;
+  el.syncKey.value = key;
+  el.syncStatus.textContent = syncStatusText();
+  el.syncDialog.showModal();
+});
+
+el.syncSave.addEventListener('click', async (event) => {
+  event.preventDefault();
+  const url = el.syncUrl.value.trim();
+  const key = el.syncKey.value.trim();
+  if (url && !/^https:\/\/[^/\s]+/.test(url)) {
+    el.syncStatus.textContent = 'アドレスは https:// で始めてください。';
+    return;
+  }
+  if (!key) {
+    dashboardSync.setConfig({ url, key: '' });
+    el.syncDialog.close();
+    banners.show('sync', { html: 'ダッシュボードとの連携をやめました。' });
+    return;
+  }
+  el.syncSave.disabled = true;
+  el.syncStatus.textContent = '確かめています…';
+  const test = await dashboardSync.testConnection({ url, key });
+  el.syncSave.disabled = false;
+  if (!test.ok) {
+    el.syncStatus.textContent = test.message;
+    return;
+  }
+  dashboardSync.setConfig({ url, key });
+  el.syncDialog.close();
+  const result = await dashboardSync.flush();
+  banners.show('sync', { kind: 'success', html: `<strong>ダッシュボードと連携しました。</strong>${result?.sent ? ` たまっていた ${result.sent} 件を送りました。` : ' これからの記録を送ります。'}` });
+});
+
+dashboardSync.startAutoFlush();
+
 el.restoreButton.addEventListener('click', () => {
   setMenu(false);
   el.restoreFile.click();
@@ -551,6 +611,9 @@ el.focusDialog.addEventListener('close', async () => {
     const where = island && !isComplete(island) ? `「${islandName(progress.islands, island)}」に` : '貯金に';
     progress.previewMs = 0;
     progress.addMs(ms);
+    // ダッシュボードにも送る（連携キーを入れているときだけ）
+    const world = island ? getWorld(island.world) : null;
+    dashboardSync.addSession({ start: focus.state.startedAt ?? Date.now() - ms, end: Date.now(), ms, note: world ? `集中タイマー · ${world.name}` : '集中タイマー', kind: 'f' });
     focus.reset();
     refresh();
     banners.show('focus', { kind: 'success', html: `<strong>${escapeHtml(durationLabel(ms))}を${escapeHtml(where)}記録しました。</strong> おつかれさまでした。` });

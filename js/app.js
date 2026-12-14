@@ -5,6 +5,8 @@ import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
 import { WorldCard } from './world/card.js';
 import { MiniWindow } from './mini.js';
+import { getWorld } from './world/worlds.js';
+import * as dashboardSync from './dashboard-sync.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -300,6 +302,8 @@ function render() {
   const counting = recording && settings.worldGrow;
   worldCard.update(counting);
   el.worldCardOff.hidden = settings.worldGrow;
+  // ダッシュボードにも、島に数えた撮影の時間を送る（連携キーを入れているときだけ）
+  dashboardSync.trackRecording(counting, recordingNote());
   // ワールドページの集中タイマーと二重に数えないよう、島に数えている撮影中であることを知らせる
   if (counting && now - lastHeartbeat > 5000) {
     localStorage.setItem('timelapse-recording-heartbeat', String(now));
@@ -308,6 +312,13 @@ function render() {
     localStorage.removeItem('timelapse-recording-heartbeat');
     lastHeartbeat = 0;
   }
+}
+
+// ダッシュボードに送る記録のメモ（撮影 · 育てているワールドの名前）
+function recordingNote() {
+  const island = worldCard.progress.activeIsland;
+  const world = island ? getWorld(island.world) : null;
+  return world ? `撮影 · ${world.name}` : '撮影';
 }
 
 // ===== 画質と縦横比 =====
@@ -686,7 +697,12 @@ document.addEventListener('resume', () => {
 });
 
 // ページを閉じるときに、まだ保存していない勉強時間を島に足す
-window.addEventListener('pagehide', () => worldCard.progress.flush());
+window.addEventListener('pagehide', () => {
+  worldCard.progress.flush();
+  dashboardSync.persistRecording();
+});
+dashboardSync.recoverRecording();
+dashboardSync.startAutoFlush();
 
 window.addEventListener('beforeunload', (event) => {
   if (recorder.active) event.preventDefault();

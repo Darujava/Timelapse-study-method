@@ -12,7 +12,8 @@ const QUEUE_KEY = 'timelapse-dashboard-queue';
 const CURRENT_KEY = 'timelapse-dashboard-current';
 const DEFAULT_URL = 'https://daru.click';
 const MIN_MS = 60_000; // 1分未満は送らない
-const GAP_MS = 60_000; // これより長く途切れたら、区切りを分ける
+const STEP_MAX_MS = 60_000; // 1回の間隔で数えるのは最大1分（島の数え方と同じ）
+const GAP_MS = 10 * 60_000; // これより長く途切れたら（スリープなど）、区切りを分ける
 const SAVE_EVERY_MS = 10_000;
 const MAX_QUEUE = 500;
 const BATCH = 50;
@@ -86,7 +87,9 @@ export function trackRecording(counting, note, now = Date.now()) {
   if (!cur) {
     cur = { id: uid('r'), start: now, last: now, ms: 0, note };
   } else {
-    cur.ms += now - cur.last;
+    // 裏のタブではブラウザがタイマーを約1分おきに間引くので、1分前後の間隔でも
+    // 区切らずに数える（以前は1分を超えると区切って捨てていたため、裏で撮ると送られなかった）
+    cur.ms += Math.min(now - cur.last, STEP_MAX_MS);
     cur.last = now;
     cur.note = note;
   }

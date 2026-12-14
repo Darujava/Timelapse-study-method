@@ -9,6 +9,8 @@
 // 4. 書き出しのときに、完成時のコマ数まで等間隔に間引く
 //
 // コマを撮る処理は、使えるブラウザでは capture-worker.js（Web Worker）で行う。
+// その場合は撮影の予定も Worker が持ち、別のタブを開いていても Worker が時刻どおりに撮る。
+// 画面側は、送られてきたコマを順に保存するだけ（タブが止められている間は後でまとめて保存する）。
 
 export const INITIAL_INTERVAL_MS = 500;
 export const OUTPUT_FPS = 30;
@@ -86,10 +88,17 @@ export class TimelapseRecorder {
     this.workerTrack = null;
     this.requests = new Map();
     this.requestId = 0;
+    // Worker から届いたコマを、順番に1枚ずつ保存する
+    this.queue = Promise.resolve();
+    this.pending = 0;
     if (WORKER_SUPPORTED) {
       try {
         this.captureWorker = new Worker(workerUrl('./capture-worker.js'));
         this.captureWorker.onmessage = (event) => {
+          if (event.data.type === 'frame') {
+            this.enqueue(() => this.storeWorkerFrame(event.data));
+            return;
+          }
           const { id, ...result } = event.data;
           this.requests.get(id)?.(result);
           this.requests.delete(id);
@@ -144,6 +153,9 @@ export class TimelapseRecorder {
       }
     }
 
+    // 撮影中にカメラがつながり直したとき：Worker で撮れるなら予定を渡し直し、撮れないなら画面側で撮る
+    this.scheduleWorker();
+
     if (track && !this.workerTrack && 'ImageCapture' in window) {
       try {
         this.imageCapture = new ImageCapture(track);
@@ -184,15 +196,60 @@ export class TimelapseRecorder {
     };
     await this.store.saveSession(this.session);
     this.timer.postMessage({ type: 'start', period: 100 });
+    this.scheduleWorker();
     this.tick();
+  }
+
+  // Worker に撮影の予定を渡す（撮影中でなければ止める）
+  scheduleWorker() {
+    if (!this.captureWorker) return;
+    const s = this.session;
+    const plan = this.usesWorker && s?.state === 'recording' ? { nextAt: s.nextAt, intervalMs: s.intervalMs, width: s.width, height: s.height, quality: this.quality() } : null;
+    this.captureWorker.postMessage({ type: 'schedule', plan });
+  }
+
+  enqueue(job) {
+    this.pending += 1;
+    this.queue = this.queue.then(job).catch((error) => this.onWarning?.(error)).finally(() => (this.pending -= 1));
+    return this.queue;
+  }
+
+  // 保存待ちのコマを、すべて保存し終えるまで待つ
+  async drain() {
+    while (this.pending > 0 || this.busy) await this.queue.then(() => new Promise((r) => setTimeout(r, 0)));
+  }
+
+  // Worker が撮ったコマを保存する
+  async storeWorkerFrame({ t, late, nextAt, ok, reason, message, blob, luma }) {
+    const s = this.session;
+    if (!s || s.state !== 'recording') return;
+    s.nextAt = Math.max(s.nextAt, nextAt);
+    if (late) this.miss('late', late);
+    if (!ok) {
+      this.miss(reason ?? 'error');
+      if (message) this.onWarning?.(new Error(message));
+      this.onUpdate?.(s);
+      return;
+    }
+    const id = s.nextId++;
+    s.frames.push({ id, t, luma });
+    await this.store.addFrame(id, blob, s);
+    if (s.frames.length >= s.targetFrames * 2) {
+      await this.thin();
+      // 間隔が2倍になったので、次の撮影時刻も新しい間隔で決め直す
+      s.nextAt = t + s.intervalMs;
+      this.scheduleWorker();
+    }
+    this.onUpdate?.(s);
   }
 
   async stop() {
     if (!this.active) return;
     if (this.paused) this.endPause(Date.now());
     this.timer.postMessage({ type: 'stop' });
+    this.captureWorker?.postMessage({ type: 'schedule', plan: null });
     // 撮影中のコマの保存が終わるのを待つ
-    while (this.busy) await new Promise((r) => setTimeout(r, 50));
+    await this.drain();
     this.session.state = 'stopped';
     this.session.stoppedAt = Date.now();
     await this.store.saveSession(this.session);
@@ -217,13 +274,15 @@ export class TimelapseRecorder {
 
   clear() {
     this.timer.postMessage({ type: 'stop' });
+    this.captureWorker?.postMessage({ type: 'schedule', plan: null });
     this.session = null;
   }
 
   // 一時停止：コマを撮るのをやめる（休憩はタイムラプスに入らない）
   async pause() {
     if (!this.recording) return;
-    while (this.busy) await new Promise((r) => setTimeout(r, 50));
+    this.captureWorker?.postMessage({ type: 'schedule', plan: null });
+    await this.drain();
     this.session.state = 'paused';
     this.session.pausedAt = Date.now();
     await this.store.saveSession(this.session);
@@ -235,6 +294,7 @@ export class TimelapseRecorder {
     this.endPause(Date.now());
     this.session.state = 'recording';
     await this.store.saveSession(this.session);
+    this.scheduleWorker();
     this.tick();
   }
 
@@ -264,7 +324,8 @@ export class TimelapseRecorder {
       this.onAutoStop?.();
       return;
     }
-    if (this.busy) return;
+    // Worker が撮っているときは、画面側では撮らない
+    if (this.busy || this.usesWorker) return;
     if (now >= this.session.nextAt) {
       this.capture(now);
     } else {

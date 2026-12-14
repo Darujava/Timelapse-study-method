@@ -1,7 +1,8 @@
 // 撮影処理の Worker。
-// カメラの映像を MediaStreamTrackProcessor で受け取り続けて最新のコマを持っておき、
-// 画面側から「撮って」と頼まれたら、そのコマを縮めて JPEG にして返す。
-// 重い処理を画面側から外すので、タブが裏にあっても撮影が遅れにくい。
+// カメラの映像を MediaStreamTrackProcessor で受け取り続けて最新のコマを持っておく。
+// 撮影の予定（次に撮る時刻と間隔）も Worker が持ち、時刻になったら自分でコマを撮って画面側へ送る。
+// 画面側（タブ）は、別のタブを見ている間はブラウザに止められたり遅らされたりするが、
+// Worker の時計は止められないので、別のタブを開いていても決まった間隔で撮り続けられる。
 
 const LUMA_SIZE = 32;
 
@@ -68,8 +69,42 @@ async function capture({ width, height, quality }) {
   return { ok: true, blob, luma: measureLuma() };
 }
 
+// ===== 撮影の予定（Worker が自分で撮る）=====
+// plan：{ nextAt, intervalMs, width, height, quality }。null なら撮らない
+let plan = null;
+let shooting = false;
+setInterval(async () => {
+  if (!plan || shooting) return;
+  const now = Date.now();
+  if (now < plan.nextAt) return;
+  shooting = true;
+  const current = plan;
+  // 次の撮影時刻を決める。遅れて取りこぼした分は飛ばして数える
+  let late = 0;
+  let nextAt = current.nextAt + current.intervalMs;
+  while (nextAt <= now) {
+    nextAt += current.intervalMs;
+    late += 1;
+  }
+  current.nextAt = nextAt;
+  let result;
+  try {
+    result = await capture(current);
+  } catch (error) {
+    result = { ok: false, reason: 'error', message: String(error?.message ?? error) };
+  }
+  shooting = false;
+  // 撮っている間に予定が止められた（一時停止・終了）ときは送らない
+  if (plan !== current) return;
+  self.postMessage({ type: 'frame', t: now, late, nextAt, ...result });
+}, 100);
+
 self.onmessage = async (event) => {
   const { type, id } = event.data;
+  if (type === 'schedule') {
+    plan = event.data.plan ? { ...event.data.plan } : null;
+    return;
+  }
   if (type === 'setSource') {
     const old = reader;
     reader = null;

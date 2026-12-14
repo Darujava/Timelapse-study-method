@@ -4,6 +4,7 @@ import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
 import { WorldCard } from './world/card.js';
+import { MiniWindow } from './mini.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,8 @@ const el = {
   blindElapsed: $('blind-elapsed'),
   blindState: $('blind-state'),
   autoBlindCheck: $('auto-blind-check'),
+  autoMiniCheck: $('auto-mini-check'),
+  miniButton: $('mini-button'),
   recordLabel: $('record-label'),
   newButton: $('new-button'),
   discardButton: $('discard-button'),
@@ -82,6 +85,7 @@ const DEFAULTS = {
   settingsOpen: true,
   previewHidden: false,
   autoBlind: false,
+  autoMini: true,
   world: true,
   worldGrow: true,
   deflicker: true,
@@ -115,6 +119,16 @@ let stream = null;
 let wakeLock = null;
 let reconnectTimer = null;
 let missedWhenHidden = 0;
+// ミニ表示（ほかのタブの上に浮かぶ小さな窓）。開いている間は、別のタブでも撮影が続く
+const mini = new MiniWindow({ getStream: () => stream, onTogglePause: () => togglePause() });
+async function openMini() {
+  try {
+    await mini.open(el.video);
+  } catch (error) {
+    banners.show('mini', { kind: 'warning', html: `<strong>ミニ表示を開けませんでした。</strong> ${escapeHtml(error.message)}` });
+  }
+  render();
+}
 let lastHeartbeat = 0;
 let cameraMax = null; // カメラが出せる最大の幅と高さ { width, height }（分からなければ null）
 
@@ -221,6 +235,12 @@ function render() {
   el.recordButton.classList.toggle('btn-stop', active);
   el.recordButton.disabled = !active && !stream;
   el.pauseButton.hidden = !active;
+  el.miniButton.hidden = !active || !MiniWindow.supported;
+  const miniText = mini.isOpen ? 'ミニ表示を閉じる' : 'ミニ表示を開く（ほかのタブの上に浮かぶ小さな窓。開いている間は、別のタブでも撮影が続きます）';
+  el.miniButton.setAttribute('aria-pressed', String(mini.isOpen));
+  el.miniButton.setAttribute('aria-label', mini.isOpen ? 'ミニ表示を閉じる' : 'ミニ表示を開く');
+  el.miniButton.title = miniText;
+  mini.update({ recording, paused, elapsed: formatDuration(elapsed), frames: count, missed: s?.missed ?? 0, blind: settings.previewHidden });
   el.pauseLabel.textContent = paused ? '再開' : '一時停止';
   el.pauseButton.classList.toggle('is-paused', paused);
   el.recChip.hidden = !active;
@@ -446,6 +466,7 @@ async function discardRecording({ ask = true } = {}) {
 }
 
 async function finishRecording({ auto = false } = {}) {
+  mini.close();
   if (!recorder.active) return;
   await recorder.stop();
   clearInterval(reconnectTimer);
@@ -486,6 +507,8 @@ async function toggleRecording() {
       settings.previewHidden = true;
       saveSettings();
     }
+    // 撮影開始のボタン操作の中で、ミニ表示を開く（別のタブでも撮影が続くように）
+    if (settings.autoMini && MiniWindow.supported) await openMini();
     await requestWakeLock();
   } catch (error) {
     banners.show('record', { kind: 'warning', html: `<strong>撮影を始められませんでした。</strong> ${escapeHtml(error.message)}` });
@@ -620,6 +643,16 @@ el.blindToggle.addEventListener('click', () => {
   saveSettings();
   render();
 });
+el.autoMiniCheck.addEventListener('change', () => {
+  settings.autoMini = el.autoMiniCheck.checked;
+  saveSettings();
+});
+el.miniButton.addEventListener('click', () => {
+  if (mini.isOpen) {
+    mini.close();
+    render();
+  } else openMini();
+});
 el.autoBlindCheck.addEventListener('change', () => {
   settings.autoBlind = el.autoBlindCheck.checked;
   saveSettings();
@@ -635,8 +668,21 @@ document.addEventListener('visibilitychange', () => {
   }
   if (recorder.recording) requestWakeLock();
   if (recorder.session.missed > missedWhenHidden) {
-    banners.show('hidden', { html: 'タブが隠れている間に、撮れなかったコマがありました。撮影中はこのタブを表示したままにするのがいちばん確実です。' });
+    banners.show('hidden', { html: mini.isOpen ? 'タブが隠れている間に、撮れなかったコマがありました。' : 'タブが隠れている間に、撮れなかったコマがありました。<strong>「ミニ表示」を開いておく</strong>と、別のタブを使っていても撮影が続きます。' });
   }
+});
+
+// ブラウザが、裏にあるこのタブを一時停止（フリーズ）したとき：戻ってきたら知らせる
+let frozenAt = 0;
+document.addEventListener('freeze', () => (frozenAt = Date.now()));
+document.addEventListener('resume', () => {
+  if (!frozenAt || !recorder.active) return;
+  const minutes = Math.max(1, Math.round((Date.now() - frozenAt) / 60000));
+  frozenAt = 0;
+  banners.show('frozen', {
+    kind: 'warning',
+    html: `<strong>このタブが裏にある間、ブラウザが約${minutes}分止めていました。</strong> その間はコマを撮れていません。撮影中は「ミニ表示」を開いておくか、ブラウザの省メモリ（メモリセーバー）の設定で、このサイトを「常にアクティブにする」に入れてください。`,
+  });
 });
 
 // ページを閉じるときに、まだ保存していない勉強時間を島に足す
@@ -674,6 +720,8 @@ async function init() {
   el.autoStopSelect.value = settings.autoStop;
   el.autoStopTime.value = settings.autoStopTime;
   el.autoBlindCheck.checked = settings.autoBlind;
+  el.autoMiniCheck.checked = settings.autoMini;
+  el.autoMiniCheck.closest('label').hidden = !MiniWindow.supported;
   if (!['below', 'overlay'].includes(settings.timerPlace)) settings.timerPlace = DEFAULTS.timerPlace;
   for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
   placeTimer();
@@ -697,7 +745,9 @@ async function init() {
     recorder.restore(saved);
     banners.show('restore', {
       html: interrupted
-        ? '<strong>前回の撮影が途中で終わっていました。</strong> そこまでに撮ったコマは保存されているので、書き出せます。'
+        ? document.wasDiscarded
+          ? '<strong>このタブが裏にある間に、ブラウザがメモリを空けるためにページを閉じたため、撮影が止まりました。</strong> そこまでに撮ったコマは保存されているので、書き出せます。次からは撮影中に「ミニ表示」を開いておくか、ブラウザの省メモリ（メモリセーバー）の設定で、このサイトを「常にアクティブにする」に入れてください。'
+          : '<strong>前回の撮影が途中で終わっていました。</strong> そこまでに撮ったコマは保存されているので、書き出せます。'
         : '<strong>前回の撮影データがあります。</strong> 書き出すか、「新しく撮影」で削除してから撮影してください。',
     });
   } else if (saved) {

@@ -252,6 +252,10 @@
   cursor: pointer;
 }
 
+.preview-mini {
+  right: calc(var(--space-3) + 52px);
+}
+
 .preview-toggle:hover {
   background: rgb(0 0 0 / 0.65);
 }

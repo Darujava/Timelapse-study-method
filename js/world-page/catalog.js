@@ -25,14 +25,14 @@ export class Catalog {
     if (!this.progress.isUnlocked(world.id)) return { key: 'locked', label: '未解放' };
     if (growing) return { key: 'growing', label: '育てています' };
     if (done) return { key: 'done', label: `完成 ${done}回` };
-    return { key: 'open', label: world.special ? '特別な島' : '解放済み' };
+    return { key: 'open', label: world.special ? '特別な名所' : '解放済み' };
   }
 
   keysText() {
     const keys = this.progress.keys;
     return keys
-      ? `鍵が ${keys}つあります。好きなワールドを解放できます。`
-      : '島を1つ完成させるごとに鍵が1つもらえます。鍵で、好きなワールドを解放できます。';
+      ? `鍵が ${keys}つあります。好きな名所を解放できます。`
+      : '名所を1つ完成させるごとに鍵が1つもらえます。鍵で、好きな名所を解放できます。';
   }
 
   // 一覧
@@ -62,10 +62,10 @@ export class Catalog {
     const unlocked = this.progress.isUnlocked(id);
     const canStart = this.progress.startableWorlds.some((x) => x.id === id);
     let action = '';
-    if (canStart) action = '<button type="button" class="btn btn-filled" data-action="start">この島を始める</button>';
-    else if (unlocked) action = '<p class="wp-text">今育てている島を完成させると、この島を始められます。</p>';
+    if (canStart) action = '<button type="button" class="btn btn-filled" data-action="start">この名所を始める</button>';
+    else if (unlocked) action = '<p class="wp-text">今育てている名所を完成させると、この名所を始められます。</p>';
     else if (this.progress.keys > 0) action = '<button type="button" class="btn btn-filled" data-action="unlock">鍵を使って解放する</button>';
-    else action = '<p class="wp-text">島を1つ完成させると鍵がもらえ、このワールドを解放できます。</p>';
+    else action = '<p class="wp-text">名所を1つ完成させると鍵がもらえ、この名所を解放できます。</p>';
 
     const items = stages.map((s) => `<li data-state="todo" data-at="${s.at}"><span class="mark" aria-hidden="true">○</span><span>${escapeHtml(s.name)}</span><time>${minutesText(s.at)}</time></li>`).join('');
     body.innerHTML = `

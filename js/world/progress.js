@@ -152,7 +152,7 @@ export class WorldProgress {
   // 鍵を1つ使って、ワールドを解放する
   unlockWorld(id) {
     if (this.isUnlocked(id)) return;
-    if (this.keys < 1) throw new Error('鍵がありません。島を1つ完成させると、鍵がもらえます');
+    if (this.keys < 1) throw new Error('鍵がありません。名所を1つ完成させると、鍵がもらえます');
     this.update((data) => {
       if (!data.unlocked.includes(id)) data.unlocked.push(id);
     });

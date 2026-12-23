@@ -18,11 +18,11 @@ export const LOADERS = {
   tokyo: () => import('../world/tokyo.js'),
 };
 
-// 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）。bare：草を生やさない
-export function baseIsland({ bare = false, ...options } = {}) {
-  const outline = roundOutline(bare ? 5 : 2);
-  const g = landform({ outline, seed: bare ? 5 : 2, ...options });
-  if (!bare) g.add(grass(outline));
+// 島の土台（水槽など、土台を持たないワールド用）
+export function baseIsland() {
+  const outline = roundOutline(2);
+  const g = landform({ outline, seed: 2 });
+  g.add(grass(outline));
   return g;
 }
 

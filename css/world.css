@@ -25,48 +25,83 @@
   outline-offset: -4px;
 }
 
-/* ===== 上の見出し ===== */
+/* ===== 上の見出しと、右上の操作 ===== */
 .wp-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  z-index: 3;
   padding:
     calc(var(--space-5) + env(safe-area-inset-top))
-    calc(var(--space-5) + env(safe-area-inset-right))
+    calc(80px + env(safe-area-inset-right))
     var(--space-6)
     calc(var(--space-5) + env(safe-area-inset-left));
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--md-surface) 70%, transparent), transparent);
+  background: linear-gradient(to bottom, rgb(4 35 58 / 0.72), transparent);
+  color: #fff;
   pointer-events: none;
 }
 
-.wp-header > * {
-  pointer-events: auto;
-}
-
 .wp-title {
-  font: var(--type-headline-small);
-  font-weight: 700;
+  margin: 0;
+  font: 600 2.375rem/1.1 ui-serif, "New York", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif;
 }
 
 .wp-summary {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
   font: var(--type-body-medium);
-  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-rail {
+  position: fixed;
+  top: calc(var(--space-5) + env(safe-area-inset-top));
+  right: calc(var(--space-4) + env(safe-area-inset-right));
+  z-index: 6;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.wp-round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
+  color: var(--md-on-surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+  cursor: pointer;
+}
+
+.wp-round:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
+}
+
+.wp-dots {
+  stroke-width: 3.2;
+}
+
+.wp-pop {
+  position: relative;
+}
+
+.wp-pop > .wp-time,
+.wp-pop > .wp-menu {
+  position: absolute;
+  top: 0;
+  right: calc(100% + var(--space-2));
 }
 
 .wp-banners {
   position: fixed;
-  top: calc(96px + env(safe-area-inset-top));
+  top: calc(112px + env(safe-area-inset-top));
   left: calc(var(--space-5) + env(safe-area-inset-left));
   z-index: 8;
-  width: min(520px, calc(100vw - 48px));
+  width: min(520px, calc(100vw - 104px));
   padding: 0;
 }
 
@@ -79,17 +114,11 @@
 
 /* ===== 集中タイマー ===== */
 .wp-focus {
-  position: fixed;
-  bottom: calc(92px + env(safe-area-inset-bottom));
-  left: 50%;
-  z-index: 6;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-3) var(--space-5);
-  width: max-content;
-  max-width: calc(100vw - 32px);
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border-radius: var(--corner-extra-large);
   background: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
@@ -97,7 +126,6 @@
   -webkit-backdrop-filter: blur(12px);
   color: var(--md-on-surface);
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.16), 0 8px 24px rgb(0 0 0 / 0.14);
-  transform: translateX(-50%);
   animation: fade-in var(--motion-medium) var(--ease-standard);
 }
 
@@ -163,6 +191,7 @@
   left: 0;
   top: 0;
   display: grid;
+  align-content: center;
   justify-items: center;
   gap: 2px;
   min-height: 44px;
@@ -196,24 +225,92 @@
   color: inherit;
 }
 
-.wp-label[data-state="mystery"] {
+.wp-label[data-state="plot"] {
   background: color-mix(in srgb, var(--md-tertiary-container) 90%, transparent);
   color: var(--md-on-tertiary-container);
 }
 
-/* ===== 下の操作バー ===== */
-.wp-toolbar {
+/* ===== 下のカードと操作 ===== */
+.wp-dock {
   position: fixed;
-  left: 50%;
+  left: calc(var(--space-4) + env(safe-area-inset-left));
+  right: calc(var(--space-4) + env(safe-area-inset-right));
   bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
-  z-index: 6;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 720px) {
+  .wp-dock {
+    left: calc(var(--space-6) + env(safe-area-inset-left));
+    right: auto;
+    width: 410px;
+  }
+}
+
+.wp-dock-row {
   display: flex;
-  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wp-dock-row > .wp-pill {
+  flex: 1 1 0;
   justify-content: center;
+  white-space: nowrap;
+}
+
+.wp-dock-row > .wp-pill-primary:last-child {
+  flex-grow: 1.5;
+}
+
+.wp-grow {
+  display: grid;
   gap: var(--space-2);
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  transform: translateX(-50%);
+  padding: var(--space-4) 18px;
+  border: 0;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--md-surface-container-low) 94%, transparent);
+  color: var(--md-on-surface-variant);
+  font: var(--type-label-medium);
+  text-align: left;
+  box-shadow: 0 4px 22px rgb(0 0 0 / 0.24);
+  cursor: pointer;
+}
+
+.wp-grow:hover {
+  background: var(--md-surface-container-high);
+}
+
+.wp-grow-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-grow-main {
+  color: var(--md-on-surface);
+  font: 700 1.125rem/1.4 var(--font-sans);
+}
+
+.wp-grow-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--corner-full);
+  background: var(--md-surface-container-highest);
+}
+
+.wp-grow-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--md-primary);
+}
+
+/* 集中しているあいだは、タイマーを主役にする */
+.wp-focus:not([hidden]) ~ .wp-grow {
+  display: none;
 }
 
 .wp-pill {
@@ -246,7 +343,6 @@ button.wp-pill:hover:not(.wp-pill-primary) {
   background: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-high));
 }
 
-.wp-zoom,
 .wp-time {
   padding: 0 var(--space-1);
   gap: 0;
@@ -301,9 +397,6 @@ button.wp-pill:hover:not(.wp-pill-primary) {
 }
 
 .wp-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + var(--space-2));
   display: grid;
   min-width: 220px;
   padding: var(--space-2) 0;
@@ -331,7 +424,7 @@ button.wp-pill:hover:not(.wp-pill-primary) {
 /* ===== シート（広い画面は右、狭い画面は下から） ===== */
 .wp-sheet {
   position: fixed;
-  z-index: 7;
+  z-index: 8;
   right: calc(var(--space-5) + env(safe-area-inset-right));
   top: 96px;
   bottom: 96px;
@@ -370,10 +463,6 @@ button.wp-pill:hover:not(.wp-pill-primary) {
       transform: translateY(32px);
       opacity: 0;
     }
-  }
-
-  .wp-time {
-    order: 3;
   }
 }
 
@@ -704,5 +793,184 @@ button.wp-pill:hover:not(.wp-pill-primary) {
 @media (prefers-reduced-motion: reduce) {
   .wp-sheet {
     animation-name: fade-in;
+  }
+}
+
+/* ===== Atlas（地球儀） ===== */
+.at {
+  position: fixed;
+  inset: 0;
+  z-index: 7; /* Terra の上、シートの下 */
+  background: #050a14;
+}
+
+.at-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.at-head {
+  position: absolute;
+  top: calc(var(--space-5) + env(safe-area-inset-top));
+  left: calc(var(--space-4) + env(safe-area-inset-left));
+  padding: var(--space-3) 20px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--md-surface-container-low) 94%, transparent);
+  color: var(--md-on-surface);
+}
+
+.at-head .wp-title {
+  font-size: 2rem;
+}
+
+.at-head .wp-summary {
+  margin-top: var(--space-1);
+}
+
+.at-zoom {
+  display: grid;
+  padding: 2px;
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
+  color: var(--md-on-surface);
+}
+
+/* 押せる広さは44px、見える点は小さく */
+.at-pin {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.at-mark {
+  display: grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+  border: 2px solid rgb(18 48 74 / 0.75);
+  border-radius: var(--corner-full);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  color: #12304a;
+  font: 700 0.75rem/1 var(--font-sans);
+}
+
+.at-mark:not(:empty) {
+  min-width: 24px;
+  height: 24px;
+}
+
+.at-pin[data-state="soon"] .at-mark {
+  background: rgb(214 224 232 / 0.72);
+}
+
+.at-pin[data-state="active"],
+.at-pin[data-state="done"] {
+  z-index: 1;
+}
+
+.at-pin[data-state="active"] .at-mark,
+.at-pin[data-state="done"] .at-mark {
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+  border: 0;
+  background: conic-gradient(#8db6ff var(--share), rgb(255 255 255 / 0.88) 0);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.45);
+}
+
+.at-pin[data-state="done"] .at-mark {
+  background: #f2c14e;
+}
+
+.at-mark i {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #fff;
+  border-radius: inherit;
+  background: center / cover;
+}
+
+.at-name {
+  position: absolute;
+  top: 50%;
+  left: 36px;
+  font: 600 0.8125rem/1.2 var(--font-sans);
+  text-shadow: 0 0 3px #04192a, 0 1px 5px #04192a, 0 0 9px #04192a;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.at-pin[data-side="left"] .at-name {
+  right: 36px;
+  left: auto;
+}
+
+.at-pin[data-side="below"] .at-name {
+  top: 54px;
+  left: 50%;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.at-pin[data-side="none"] .at-name {
+  display: none;
+}
+
+.at-name small {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.at-regions {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 2px var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.at-region {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--corner-full);
+  background: color-mix(in srgb, var(--md-surface-container-high) 92%, transparent);
+  color: var(--md-on-surface);
+  font: var(--type-label-large);
+  cursor: pointer;
+}
+
+.at-region small {
+  margin-left: 6px;
+  color: var(--md-on-surface-variant);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.at-region[data-done="true"] {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+@media (min-width: 720px) {
+  .at-regions {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
   }
 }

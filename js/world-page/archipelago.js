@@ -1,9 +1,10 @@
-// 群島：島を海の上に並べ、つまんで回す・動かす・拡大する、島に寄る
+// Terra の3D：1つの土地に名所を並べ、つまんで回す・動かす・拡大する、名所に寄る
 import { THREE, group } from '../world/kit.js';
 import { getWorld, baseMinutes } from '../world/worlds.js';
 import { Environment } from './environment.js';
-import { baseIsland, buildWorld } from './loaders.js';
-import { mistRing } from './sky.js';
+import { buildWorld } from './loaders.js';
+import { isCoastal, layout } from './layout.js';
+import { buildLand } from './land.js';
 import { shoreline } from './water.js';
 
 // 影の描き直しは重く、そのコマだけ遅れてカクつく。
@@ -17,19 +18,11 @@ const IDLE_ROTATE_MS = 10_000;
 // 触っていない間は、1秒に30回だけ描く（電池と発熱のため）
 const IDLE_FRAME_MS = 30;
 
-// i 番目の島の位置（ひまわりの種の並び方で、外へ広げる）
-export function islandPosition(i) {
-  if (i === 0) return new THREE.Vector3(0, 0, 0);
-  const a = i * 2.39996;
-  const d = 19 * Math.sqrt(i);
-  return new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d);
-}
-
-// 島の輪郭（崖の形）を探して、浅瀬と波打ち際を足す
-function addShore(root) {
-  let cliff = null;
-  root.traverse((o) => o.userData.outline && (cliff ??= o));
-  cliff?.parent.add(shoreline(cliff.userData.outline));
+// 名所をのせる前の島の形（崖と波打ち際の岩）を探す
+function findShore(root) {
+  const shore = [];
+  root.traverse((o) => (o.userData.outline || o.userData.shoreRocks) && shore.push(o));
+  return { shore, outline: shore.find((o) => o.userData.outline)?.userData.outline ?? null };
 }
 
 export class Archipelago {
@@ -38,7 +31,14 @@ export class Archipelago {
     this.onSelect = onSelect;
     this.reducedMotion = reducedMotion;
     this.entries = new Map(); // island id → { group, world, island, hit }
-    this.placeholder = null;
+    this.land = null;
+    this.landKey = '';
+    this.plot = null; // 次の名所のための空き地（育てている途中の名所がないとき）
+    this.size = 10;
+    this.center = { x: 0, z: 0 };
+    this.inset = { bottom: 0, right: 0 }; // カードやシートに隠れる幅
+    this.shift = { x: 0, y: 0 };
+    this.paused = false; // Atlas を開いている間は描かない
     this.running = false;
     this.lastFrame = 0;
     this.lastDraw = 0;
@@ -60,7 +60,7 @@ export class Archipelago {
     this.dprLimit = MAX_DPR;
     this.lastDprChange = 0;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 1400);
+    this.camera = new THREE.PerspectiveCamera(35, 1, 1, 1400);
     this.camera.position.set(40, 38, 50);
     this.env = new Environment(this.scene, this.renderer);
 
@@ -71,7 +71,7 @@ export class Archipelago {
       dampingFactor: 0.08,
       screenSpacePanning: false,
       minDistance: 10,
-      maxDistance: 160,
+      maxDistance: 230,
       minPolarAngle: 0.25,
       maxPolarAngle: 1.32,
       autoRotateSpeed: 0.7, // 触っていない間は毎秒30回なので、60回のときの倍にして同じ速さにする
@@ -115,6 +115,7 @@ export class Archipelago {
     this.renderer.shadowMap.needsUpdate = true;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyInset(true);
   }
 
   setTime(key) {
@@ -122,38 +123,56 @@ export class Archipelago {
     this.shadowDirty = true;
   }
 
-  // 島のリストに合わせて、島を足したり、育ち具合を変えたりする
-  async sync(islands, minutesOf, placeholder) {
-    for (const [index, island] of islands.entries()) {
+  // 名所のリストに合わせて、名所を足したり、育ち具合を変えたり、陸地を広げたりする
+  async sync(islands, minutesOf, plot) {
+    for (const island of islands) {
       let entry = this.entries.get(island.id);
       if (!entry) {
-        entry = { island, group: group(), world: null, index };
-        entry.group.position.copy(islandPosition(index));
+        entry = { group: group(), world: null };
+        entry.group.visible = false; // 陸地ができてから見せる
         this.scene.add(entry.group);
         this.entries.set(island.id, entry);
         this.addHit(entry, island.id);
-        entry.world = await buildWorld(island.world, entry.group);
-        addShore(entry.group);
+        entry.ready = buildWorld(island.world, entry.group).then((world) => {
+          entry.world = world;
+          Object.assign(entry, findShore(entry.group));
+        });
       }
-      entry.island = island;
       entry.minutes = baseMinutes(getWorld(island.world), minutesOf(island));
     }
-    // まだ始めていない島（次に始められる場所）
-    const nextIndex = islands.length;
-    if (!this.placeholder) {
-      const mist = mistRing();
-      this.placeholder = { group: baseIsland({ top: '#8a7a5c', surface: 'soil', bare: true }), index: nextIndex, mist };
-      addShore(this.placeholder.group);
-      this.placeholder.group.add(mist.mesh);
-      this.env.addBank(mist);
-      this.scene.add(this.placeholder.group);
-      this.addHit(this.placeholder, 'placeholder');
-    }
-    this.placeholder.index = nextIndex;
-    this.placeholder.group.position.copy(islandPosition(nextIndex));
-    this.placeholder.group.visible = Boolean(placeholder);
+    await Promise.all(islands.map((i) => this.entries.get(i.id).ready));
+    this.placeLand(islands, plot);
     this.shadowDirty = true;
     this.start();
+  }
+
+  // 陸地を作る（名所が増えたとき・空き地が要るときだけ）
+  placeLand(islands, plot) {
+    const key = `${islands.map((i) => `${i.id}:${i.world}`).join()}|${plot}`;
+    if (key === this.landKey) return;
+    this.landKey = key;
+    const plan = layout(islands, plot);
+    this.plot = plan.plot;
+    this.size = plan.size;
+    this.center = plan.center;
+    const sites = islands.map(({ id, world }) => {
+      const entry = this.entries.get(id);
+      const { x, z, reach, turn } = plan.at.get(id);
+      const coastal = isCoastal(world);
+      entry.group.position.set(x, 0, z);
+      entry.group.rotation.y = turn;
+      entry.group.visible = true;
+      // 陸地の中の名所は、もとの崖や岩が見えないので描かない。海に面した名所は、浅瀬と波打ち際を足す
+      for (const o of entry.shore) o.visible = coastal;
+      if (coastal && !entry.surf) entry.group.add((entry.surf = shoreline(entry.outline)));
+      return { world, x, z, reach, coastal, local: coastal ? null : entry.outline };
+    });
+    if (this.land) {
+      this.scene.remove(this.land);
+      this.land.traverse((o) => !o.geometry?.userData.shared && o.geometry?.dispose());
+    }
+    this.land = buildLand({ radius: plan.radius, sites });
+    this.scene.add(this.land);
   }
 
   // クリックで選べるように、島を包む見えない円柱を置く
@@ -174,31 +193,46 @@ export class Archipelago {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hits = [...this.entries.values(), this.placeholder].filter((e) => e && e.group.visible).map((e) => e.hit);
+    const hits = [...this.entries.values()].filter((e) => e.group.visible).map((e) => e.hit);
     const [first] = this.raycaster.intersectObjects(hits, false);
     if (first) this.onSelect(first.object.userData.islandId);
   }
 
   positionOf(id) {
-    const entry = id === 'placeholder' ? this.placeholder : this.entries.get(id);
-    return entry ? entry.group.position.clone() : new THREE.Vector3();
+    if (id === 'plot') return this.plot ? new THREE.Vector3(this.plot.x, 0, this.plot.z) : null;
+    const entry = this.entries.get(id);
+    return entry?.group.visible ? entry.group.position.clone() : null;
   }
 
-  // 島へなめらかに寄る（distance は島からの距離）
-  flyTo(id, distance = 26) {
-    const target = this.positionOf(id).add(new THREE.Vector3(0, 1, 0));
-    this.flyToPoint(target, distance);
+  // 名所へなめらかに寄る（distance は名所からの距離）
+  flyTo(id, distance = 30) {
+    const at = this.positionOf(id);
+    if (at) this.flyToPoint(at.add(new THREE.Vector3(0, 1, 0)), distance / Math.min(1, this.camera.aspect * 1.25));
   }
 
-  // すべての島が入るように引く
+  // 陸地がぜんぶ入るように引く
   overview() {
-    const points = [...this.entries.values()].map((e) => e.group.position);
-    if (this.placeholder?.group.visible) points.push(this.placeholder.group.position);
-    const center = new THREE.Vector3();
-    points.forEach((p) => center.add(p));
-    center.divideScalar(Math.max(1, points.length));
-    const radius = Math.max(10, ...points.map((p) => p.distanceTo(center) + 8));
-    this.flyToPoint(center, Math.min(this.controls.maxDistance, radius * 2.1 + 12));
+    const tall = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const wide = tall * this.camera.aspect;
+    const distance = Math.max((this.size * 0.95) / tall, (this.size * 1.12) / wide);
+    this.flyToPoint(new THREE.Vector3(this.center.x, 0, this.center.z), Math.min(this.controls.maxDistance, distance));
+  }
+
+  // カードやシートで隠れる分だけ、絵の中心をずらす
+  setInset({ bottom = 0, right = 0 }) {
+    this.inset = { bottom, right };
+    this.wake();
+  }
+
+  applyInset(snap) {
+    const { shift, inset } = this;
+    const [x, y] = [inset.right / 2, inset.bottom / 2];
+    const k = snap || (Math.abs(x - shift.x) < 0.5 && Math.abs(y - shift.y) < 0.5) ? 1 : 0.14;
+    if (shift.x === x && shift.y === y && !snap) return;
+    shift.x += (x - shift.x) * k;
+    shift.y += (y - shift.y) * k;
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.camera.setViewOffset(w, h, shift.x, shift.y, w, h);
   }
 
   flyToPoint(target, distance) {
@@ -249,16 +283,18 @@ export class Archipelago {
 
   // 島の名札を置く画面上の位置（見えないときは null）
   screenPosition(id) {
-    const p = this.positionOf(id).add(new THREE.Vector3(0, 7.5, 0)).project(this.camera);
+    const at = this.positionOf(id);
+    if (!at) return null;
+    const p = at.add(new THREE.Vector3(0, id === 'plot' ? 1.5 : 6.5, 0)).project(this.camera);
     if (p.z > 1) return null;
     return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
   }
 
   start() {
-    if (this.running) return;
+    if (this.running || this.paused) return;
     this.running = true;
     const loop = (now) => {
-      if (document.hidden) {
+      if (document.hidden || this.paused) {
         this.running = false;
         return;
       }
@@ -300,8 +336,13 @@ export class Archipelago {
     }
   }
 
-  // 遠くの島の草は、見分けがつかないので本数を減らす
+  // 遠くの名所の草は、見分けがつかないので本数を減らす
   thinGrass() {
+    // 陸地の草は、引いて見るほど減らす
+    const back = this.camera.position.distanceTo(this.controls.target);
+    this.land?.traverse((o) => {
+      if (o.userData.lodCount) o.count = Math.round(o.userData.lodCount * (back < 60 ? 1 : back < 110 ? 0.6 : 0.3));
+    });
     for (const entry of this.entries.values()) {
       if (!entry.world) continue;
       entry.grass ??= (() => {
@@ -317,6 +358,7 @@ export class Archipelago {
 
   draw(now) {
     const moving = !this.reducedMotion();
+    this.applyInset(!moving);
     this.frame += 1;
     const time = now / 1000;
     if (this.flight) {
@@ -339,8 +381,7 @@ export class Archipelago {
     }
     this.env.update(time, moving, this.camera);
     this.thinGrass();
-    for (const entry of this.entries.values()) entry.world?.update(entry.minutes ?? 0, time, moving);
-    if (this.placeholder && moving) this.placeholder.mist.mesh.rotation.y = time * 0.03;
+    for (const entry of this.entries.values()) entry.world?.update(entry.minutes, time, moving);
     this.renderer.render(this.scene, this.camera);
     this.onFrame?.();
   }

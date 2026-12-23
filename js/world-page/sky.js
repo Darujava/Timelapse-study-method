@@ -210,17 +210,3 @@ export function cumulus(r) {
   }
   return new CloudBank(puffs);
 }
-
-// 島をつつむ霧の輪
-export function mistRing() {
-  const r = rng(31);
-  const puffs = [];
-  const COUNT = 48; // 半透明の重なりは描画が重いので、数は控えめにして1つを大きくする
-  for (let k = 0; k < COUNT; k++) {
-    const a = (k / COUNT) * Math.PI * 2 + r() * 0.2;
-    const d = 4.3 + r() * 2.6;
-    const y = 0.1 + r() ** 1.6 * 2.3;
-    puffs.push({ position: [Math.cos(a) * d, y, Math.sin(a) * d], size: 1.6 + r() * 1.35, shade: 0.45 + Math.min(1, y / 1.6) * 0.55 });
-  }
-  return new CloudBank(puffs, { island: 6.4 });
-}

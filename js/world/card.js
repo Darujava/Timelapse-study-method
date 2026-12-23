@@ -60,12 +60,12 @@ export class WorldCard {
     const island = progress.activeIsland;
 
     if (!island || isComplete(island)) {
-      el.title.textContent = island ? `${islandName(progress.islands, island)}は完成しました` : '島を選んでいません';
-      el.stage.textContent = 'ワールドページで、次の島を始めてください。それまでの撮影時間は貯金され、次の島に足されます。';
+      el.title.textContent = island ? `${islandName(progress.islands, island)}は完成しました` : '名所を選んでいません';
+      el.stage.textContent = 'Terra の「Atlas」で、次の名所を選んでください。それまでの撮影時間は貯金され、次の名所に足されます。';
       el.bar.value = 1;
       el.nextLabel.textContent = '貯金';
       el.next.textContent = minutesText((progress.data.bankMs + progress.pendingMs) / 60000);
-      el.finishLabel.textContent = '完成した島';
+      el.finishLabel.textContent = '完成した名所';
       el.finish.textContent = `${progress.completedCount}つ`;
       return;
     }

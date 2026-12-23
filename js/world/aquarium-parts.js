@@ -1,5 +1,6 @@
 // 水族館の部品：大きな水槽と、その中の生きもの
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { rockGeometry } from './nature.js';
 
 // 水槽の中の範囲（生きものはこの中を泳ぐ）
 export const TANK = { w: 10, d: 5, h: 5.4 };
@@ -97,10 +98,10 @@ export function plants() {
 
 export function reef() {
   const g = group();
-  const rock = mat('#6f6a66', { flatShading: true });
+  const rock = mat('#6f6a66', { surface: 'rock' });
   for (const [x, z, s, seed] of [[-2.6, -1.2, 0.9, 1], [-1.8, -1.5, 0.6, 2], [1.6, -1.3, 0.8, 3], [2.4, -0.9, 0.5, 4], [-0.3, -1.7, 0.55, 5]]) {
-    const m = mesh(jitter(new THREE.DodecahedronGeometry(s, 1), s * 0.35, seed), rock, x, s * 0.5, z);
-    m.scale.y = 0.75;
+    const m = mesh(rockGeometry(seed, 5), rock, x, s * 0.5, z);
+    m.scale.set(s, s * 0.75, s);
     g.add(m);
   }
   // 枝サンゴ
@@ -288,7 +289,7 @@ export function whaleShark() {
 // 差しこむ光の筋と、たくさんの泡（完成）
 export function lightRays() {
   const g = group();
-  const m = new THREE.MeshBasicMaterial({ color: '#dff4ff', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#dff4ff', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (const [x, tilt] of [[-3, 0.15], [-0.8, 0.1], [1.6, 0.18], [3.4, 0.12]]) {
     const cone = mesh(new THREE.ConeGeometry(0.9, TANK.h, 12, 1, true), m, x, TANK.h / 2, -0.3);
     cone.rotation.z = tilt;

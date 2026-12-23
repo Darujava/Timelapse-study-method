@@ -1,6 +1,7 @@
 // 街の島の共通部品：地図のデータ（輪郭・高さ・線）から、島・道路・建物・高架の線路・電車・並木・人を作る
 // 使い方：makeCity(data, options) で道具一式を作り、各ワールドで段階ごとに部品を呼ぶ
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { cliff, clumpGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
 
 export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   const ISLAND = data.island;
@@ -43,6 +44,7 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     const key = `${color}:${glass}`;
     if (wallMats.has(key)) return wallMats.get(key);
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
+    m.color.multiplyScalar(glass ? 1 : 0.72); // 日なたで白く飛ばないように
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uLit = WINDOW.lit;
       shader.uniforms.uBay = { value: 3.2 * S };
@@ -137,15 +139,9 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
 
   // 島の土台
   function site({ top = '#c9c5bd' } = {}) {
-    const xs = ISLAND.map((p) => p[0]);
-    const zs = ISLAND.map((p) => p[1]);
-    const cx = ((Math.min(...xs) + Math.max(...xs)) / 2) * S;
-    const cz = ((Math.min(...zs) + Math.max(...zs)) / 2) * S;
-    const g = group();
-    g.add(mesh(footprint(ISLAND, 1.2, -1.2), mat('#8a6a4a', { flatShading: true })));
-    const rock = mesh(jitter(new THREE.CylinderGeometry(5.4, 2.4, 2.8, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), cx, -2.6, cz);
-    rock.scale.set(1.1, 1, 0.9);
-    g.add(rock, mesh(footprint(ISLAND, 0.06, 0), mat(top)));
+    const outline = polygonOutline(ISLAND.map(([x, z]) => [x * S, z * S]));
+    const g = group(0, 0, 0, cliff(outline, { seed: 2 }), shoreRocks(outline, { seed: 2 }));
+    g.add(mesh(footprint(ISLAND, 0.06, 0), mat(top, { surface: 'stone' })));
     return g;
   }
 
@@ -309,8 +305,8 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
       }
     }
     const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.2, z * S] }));
-    const crowns = spots.map(([x, z], i) => ({ position: [x * S, 0.42 + r() * 0.05, z * S], scale: [0.2 + r() * 0.05, 0.17, 0.2 + r() * 0.05], color: ['#5f9a45', '#6aa64e', '#548c3d'][i % 3] }));
-    return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.018, 0.026, 0.3, 6), mat('#6b4a36'), trunks), instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff', { flatShading: true }), crowns));
+    const crowns = spots.map(([x, z], i) => ({ position: [x * S, 0.42 + r() * 0.05, z * S], rotation: [0, i, 0], scale: [0.2 + r() * 0.05, 0.17, 0.2 + r() * 0.05], color: ['#5f7f45', '#6c8a4e', '#54733d'][i % 3] }));
+    return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.018, 0.026, 0.3, 6), mat('#6b4a36'), trunks), instanced(clumpGeometry('tree', 46), leafMat('tree'), crowns));
   }
 
   // 人：歩道や広場をゆっくり行き来する
@@ -420,9 +416,9 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.16, z * S], scale: [1, 0.8, 1] }));
     const crowns = spots.map(([x, z], i) => {
       const s = 0.13 + r() * 0.08;
-      return { position: [x * S, 0.3 + s * 0.6, z * S], scale: [s, s * (0.8 + r() * 0.5), s], color: ['#4f7f3a', '#5f9445', '#3f6e33', '#6f9f4c'][i % 4] };
+      return { position: [x * S, 0.3 + s * 0.6, z * S], rotation: [0, i, 0], scale: [s, s * (0.8 + r() * 0.5), s], color: ['#4f6f3a', '#5f7d45', '#435f35', '#6f874c'][i % 4] };
     });
-    return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat('#6b4a36'), trunks), instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff', { flatShading: true }), crowns));
+    return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 5), mat('#6b4a36'), trunks), instanced(clumpGeometry('tree', 46), leafMat('tree'), crowns));
   }
 
   // 花壇：芝生の上に色とりどりの花

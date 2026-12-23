@@ -1,5 +1,6 @@
 // ワールドの作り（必要になったときに読み込む）と、土台を持たないワールド用の島
-import { THREE, mat, mesh, group, jitter } from '../world/kit.js';
+import { group } from '../world/kit.js';
+import { grass, landform, roundOutline } from '../world/nature.js';
 
 export const LOADERS = {
   garden: () => import('../world/garden.js'),
@@ -17,16 +18,12 @@ export const LOADERS = {
   tokyo: () => import('../world/tokyo.js'),
 };
 
-// 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）
-export function baseIsland(top = '#86b860') {
-  return group(
-    0,
-    0,
-    0,
-    mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat('#8a6a4a', { flatShading: true }), 0, -0.6, 0),
-    mesh(jitter(new THREE.CylinderGeometry(5.4, 2.6, 2.6, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), 0, -2.5, 0),
-    mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat(top), 0, 0.05, 0),
-  );
+// 島の土台（水槽など、土台を持たないワールド用と、まだ始めていない島用）。bare：草を生やさない
+export function baseIsland({ bare = false, ...options } = {}) {
+  const outline = roundOutline(bare ? 5 : 2);
+  const g = landform({ outline, seed: bare ? 5 : 2, ...options });
+  if (!bare) g.add(grass(outline));
+  return g;
 }
 
 // ワールドを1つ組み立てる（parent に入れる）。戻り値の world.update で育ち具合を変える

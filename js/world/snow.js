@@ -1,5 +1,5 @@
 // 雪山とロッジ：勉強時間（分）に合わせて雪景色が広がり、ロッジがにぎわう
-import { StagedWorld, mergeStatic } from './kit.js';
+import { StagedWorld, ambience, mergeStatic } from './kit.js';
 import { getWorld } from './worlds.js';
 import * as p from './snow-parts.js';
 
@@ -69,7 +69,7 @@ export default class Snow extends StagedWorld {
           rp.setY(i, base[i * 3 + 1] + Math.sin(x * 0.3 + time * 0.3 + phase) * 0.3);
         }
         rp.needsUpdate = true;
-        ribbon.material.opacity = 0.22 + Math.sin(time * 0.7 + phase) * 0.1;
+        ribbon.material.opacity = (0.22 + Math.sin(time * 0.7 + phase) * 0.1) * (ambience.night ? 1 : 0.2); // 明るいうちは、ほとんど見えない
       });
     }
 

@@ -1,6 +1,7 @@
 // 駅前の島の、街のにぎわい：並木・銅像・街灯・路面電車・バスと車・タクシー・人
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { STATION } from './station-data.js';
+import { clumpGeometry, leafMat } from './nature.js';
 import { S, AVENUE, TRACKS, CROSS, YARD_RUNS, viaductLine, insideIsland, insideBuilding } from './station-parts.js';
 
 const free = (p, margin = 3) => insideIsland(p, 2) && !insideBuilding(p, margin);
@@ -39,9 +40,9 @@ export function trees() {
   const trunks = spots.map(([x, z]) => ({ position: [x * S, 0.2, z * S] }));
   const crowns = [];
   spots.forEach(([x, z], i) => {
-    crowns.push({ position: [x * S, 0.42 + r() * 0.06, z * S], scale: [0.2 + r() * 0.05, 0.17, 0.2 + r() * 0.05], rotation: [0, i, 0], color: ['#5f9a45', '#6aa64e', '#548c3d'][i % 3] });
+    crowns.push({ position: [x * S, 0.42 + r() * 0.06, z * S], scale: [0.2 + r() * 0.05, 0.17, 0.2 + r() * 0.05], rotation: [0, i, 0], color: ['#5f7f45', '#6c8a4e', '#54733d'][i % 3] });
   });
-  const g = group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.018, 0.026, 0.3, 6), mat('#6b4a36'), trunks), instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff', { flatShading: true }), crowns));
+  const g = group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.018, 0.026, 0.3, 6), mat('#6b4a36'), trunks), instanced(clumpGeometry('tree', 46), leafMat('tree'), crowns));
   g.userData.spots = spots;
   return g;
 }

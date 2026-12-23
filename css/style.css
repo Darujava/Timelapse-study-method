@@ -618,9 +618,169 @@
   display: none;
 }
 
+/* ----- 残り時間のデザイン（動画の見た目とそろえる） ----- */
+.countdown-line {
+  order: 1; /* 数字と終了時刻の下に置く */
+  flex: 1 0 100%;
+  height: 8px;
+  border-radius: var(--corner-full);
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.countdown-line span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cd-accent);
+  transform-origin: left center;
+  transition: transform 1s var(--ease-linear);
+}
+
+.countdown[data-design="photo"],
+.countdown[data-design="album"] {
+  align-items: flex-end;
+}
+
+.countdown[data-design="photo"] .countdown-ring,
+.countdown[data-design="album"] .countdown-ring,
+.countdown[data-design="clock"] .countdown-line {
+  display: none;
+}
+
+/* 映像：暗い面に白い数字と細い線 */
+.countdown[data-design="photo"] {
+  --cd-accent: #fff;
+  --cd-digit: 0.5em;
+  --cd-font: "TL Archivo", var(--font-sans);
+  background: #17191d;
+  color: #fff;
+}
+
+.countdown[data-design="photo"]:is([data-phase="soon"], [data-phase="final"]) {
+  --cd-accent: #ffb59d;
+}
+
+/* アルバム：紙の上に墨色の数字。終わりが近づくと朱色になる */
+.countdown[data-design="album"] {
+  --cd-accent: #23211d;
+  --cd-digit: 0.6em;
+  --cd-font: "TL Familjen", var(--font-sans);
+  border-radius: 6px;
+  background: #ece9e2;
+  color: #23211d;
+}
+
+.countdown[data-design="album"]:is([data-phase="soon"], [data-phase="final"]) {
+  --cd-accent: #b83a22;
+}
+
+/* 時計：深い緑に山吹色の輪 */
+.countdown[data-design="clock"] {
+  --cd-accent: #ffc45c;
+  --cd-digit: 0.54em;
+  --cd-font: "TL Barlow", var(--font-sans);
+  background: #10201f;
+  color: #fff;
+}
+
+.countdown[data-design="clock"]:is([data-phase="soon"], [data-phase="final"]) {
+  --cd-accent: #ff9b7a;
+}
+
+.countdown[data-design="clock"] .countdown-ring {
+  width: 96px;
+  height: 96px;
+}
+
+.countdown[data-design="clock"] .countdown-ring circle {
+  stroke-width: 7;
+}
+
+.countdown[data-design="clock"] .countdown-value {
+  stroke-linecap: butt;
+}
+
+.countdown[data-design] .countdown-time {
+  font-family: var(--cd-font);
+  font-size: clamp(3rem, 8vw, 5rem);
+  line-height: 1;
+}
+
+.countdown[data-design]:is([data-phase="soon"], [data-phase="final"]) .countdown-time {
+  color: var(--cd-accent);
+}
+
+.countdown[data-design] .countdown-meta dd {
+  font-family: var(--cd-font);
+  font-weight: 500;
+}
+
+.countdown[data-design] .digit {
+  min-width: var(--cd-digit);
+}
+
+.countdown[data-design] .digit-sep {
+  min-width: 0.26em;
+}
+
+/* プレビューの上に置くときは、同じ見た目のまま小さくする */
+.countdown-overlay[data-design] {
+  gap: var(--space-2) var(--space-3);
+  max-width: 60%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--corner-medium);
+}
+
+.countdown-overlay[data-design="photo"] {
+  background: rgb(23 25 29 / 0.78);
+}
+
+.countdown-overlay[data-design="album"] {
+  border-radius: 6px;
+}
+
+.countdown-overlay[data-design="clock"] {
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-2);
+  border-radius: var(--corner-full);
+  background: rgb(16 32 31 / 0.88);
+}
+
+.countdown-overlay[data-design] .countdown-time {
+  font-family: var(--cd-font);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.countdown-overlay[data-design="clock"] .countdown-ring {
+  width: 52px;
+  height: 52px;
+}
+
+.countdown-overlay .countdown-line {
+  height: 4px;
+}
+
+.field-group {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
 @media (max-width: 599px) {
   .countdown {
     padding: var(--space-4);
+  }
+
+  /* 狭い画面でも、輪と数字を横に並べる */
+  .countdown[data-design="clock"] .countdown-body {
+    flex-basis: 9em;
+  }
+
+  .countdown[data-design="clock"]:not(.countdown-overlay) .countdown-ring {
+    width: 80px;
+    height: 80px;
   }
 
   .countdown-overlay {

@@ -1,7 +1,7 @@
 // 保存したコマを H.264 の MP4 に書き出す（WebCodecs + mp4-muxer）。
 // すべてブラウザの中で処理し、映像はどこにも送らない。
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
-import { drawClock, drawCard, introText, outroText } from './overlay.js';
+import { createOverlay, INTRO_SECONDS, OUTRO_SECONDS } from './overlay.js';
 import { activeElapsed } from './recorder.js';
 
 // H.264 のプロファイル候補（上から順に試す）
@@ -12,7 +12,8 @@ const CODECS = [
   'avc1.42e01f', // Baseline 3.1
 ];
 
-export const CARD_SECONDS = 2;
+// 最初の画面から映像に移ったあと、時刻の表示が現れる（最後の画面の前に消える）までのコマ数
+const CLOCK_FADE_FRAMES = 10;
 
 export function canExport() {
   return 'VideoEncoder' in window && 'VideoFrame' in window;
@@ -46,7 +47,7 @@ export function deflickerGains(frames) {
 // 書き出す動画の長さ（秒）
 export function exportSeconds(session, outputSeconds, options) {
   const main = Math.min(session.frames.length, Math.round(outputSeconds * session.fps)) / session.fps;
-  const cards = (options.intro?.enabled ? CARD_SECONDS : 0) + (options.outro?.enabled ? CARD_SECONDS : 0);
+  const cards = (options.intro?.enabled ? INTRO_SECONDS : 0) + (options.outro?.enabled ? OUTRO_SECONDS : 0);
   return { main, total: main + cards };
 }
 
@@ -84,15 +85,47 @@ function drawWithGain(ctx, image, width, height, gain) {
   ctx.globalAlpha = 1;
 }
 
-// options: { deflicker, clock: { enabled, position }, intro: { enabled, title }, outro: { enabled } }
+// 最初と最後の画面に使う写真を用意する。
+// frames：動画に使うコマ、gains：それぞれの明るさの補正、stripCount：並べて見せる写真の数（使わないなら 0）
+export async function loadPictures(store, frames, gains, { width, height, stripCount = 0 }) {
+  async function picture(index, w, h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w);
+    canvas.height = Math.round(h);
+    const blob = await store.getFrameBlob(frames[index].id);
+    if (blob) {
+      const image = await createImageBitmap(blob);
+      drawWithGain(canvas.getContext('2d'), image, canvas.width, canvas.height, gains[index]);
+      image.close();
+    }
+    return canvas;
+  }
+  const lastIndex = frames.length - 1;
+  const first = await picture(0, width, height);
+  const last = await picture(lastIndex, width, height);
+  const shots = [];
+  const count = Math.min(stripCount, frames.length);
+  for (let i = 0; i < count; i++) {
+    const index = Math.round((lastIndex * i) / Math.max(1, count - 1));
+    shots.push({ image: await picture(index, width / 2, height / 2), time: frames[index].t });
+  }
+  return { first, last, strip: shots };
+}
+
+// アルバムのデザインで並べる写真の数（縦横比で変わる）
+export function stripCountFor(design, width, height) {
+  if (design !== 'album') return 0;
+  return width / height > 1.57 ? 6 : 4;
+}
+
+// options: { design, deflicker, clock: { enabled, position }, intro: { enabled, title }, outro: { enabled } }
 export async function exportMp4({ store, session, outputSeconds, options = {}, canvas, onProgress, signal }) {
   const { width, height, fps } = session;
   const frames = selectFrames(session.frames, Math.round(outputSeconds * fps));
   if (frames.length === 0) throw new Error('書き出すコマがありません');
   const gains = options.deflicker ? deflickerGains(frames) : frames.map(() => 1);
-  const cardFrames = CARD_SECONDS * fps;
-  const introCount = options.intro?.enabled ? cardFrames : 0;
-  const outroCount = options.outro?.enabled ? cardFrames : 0;
+  const introCount = options.intro?.enabled ? Math.round(INTRO_SECONDS * fps) : 0;
+  const outroCount = options.outro?.enabled ? Math.round(OUTRO_SECONDS * fps) : 0;
   const total = introCount + frames.length + outroCount;
 
   if (document.fonts?.ready) await document.fonts.ready;
@@ -131,29 +164,32 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
   }
 
   try {
-    const intro = introText(session, options.intro?.title);
+    const pictures = await loadPictures(store, frames, gains, { width, height, stripCount: outroCount ? stripCountFor(options.design, width, height) : 0 });
+    const overlay = await createOverlay({ design: options.design, session, title: options.intro?.title, width, height, pictures });
     for (let i = 0; i < introCount; i++) {
-      drawCard(ctx, width, height, intro, i, introCount);
+      overlay.drawIntro(ctx, i / fps);
       await emit();
     }
 
     for (let i = 0; i < frames.length; i++) {
       const blob = await store.getFrameBlob(frames[i].id);
+      // コマが欠けていたら直前の絵をそのまま使う
       if (blob) {
         const image = await createImageBitmap(blob);
         drawWithGain(ctx, image, width, height, gains[i]);
         image.close();
       }
-      // コマが欠けていたら直前の絵をそのまま使う
-      if (options.clock?.enabled) drawClock(ctx, width, height, frames[i].t, activeElapsed(session, frames[i].t), options.clock.position);
+      if (options.clock?.enabled) {
+        const appear = introCount ? (i + 1) / CLOCK_FADE_FRAMES : 1;
+        const leave = outroCount ? (frames.length - i) / CLOCK_FADE_FRAMES : 1;
+        const alpha = Math.min(1, appear, leave);
+        overlay.drawClock(ctx, frames[i].t, activeElapsed(session, frames[i].t), options.clock.position, alpha);
+      }
       await emit();
     }
 
-    const end = session.stoppedAt ?? frames.at(-1).t;
-    const active = activeElapsed(session, end);
-    const outro = outroText(session, active, end - session.startedAt - active);
     for (let i = 0; i < outroCount; i++) {
-      drawCard(ctx, width, height, outro, i, outroCount);
+      overlay.drawOutro(ctx, i / fps);
       await emit();
     }
 

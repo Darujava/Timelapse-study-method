@@ -1,7 +1,9 @@
 // 自動終了までのタイマー（状況の下に置くパネル）
-// ・減っていくリング、残り時間（変わった桁だけ下から入る）、終了時刻、進み具合
+// ・見た目は動画と同じ3つのデザイン（映像・アルバムは減っていく線、時計は減っていくリング）
+// ・残り時間（変わった桁だけ下から入る）、終了時刻、進み具合
 // ・残り5分で「まもなく終了」、残り60秒は1秒ごとに数字全体が弾む
 // 動きを減らす設定のときは、CSS 側でフェードだけになる
+import { loadDesignFonts } from './design/common.js';
 
 const SOON_MS = 5 * 60 * 1000;
 const FINAL_MS = 60 * 1000;
@@ -47,11 +49,18 @@ export class Countdown {
     const $ = (id) => document.getElementById(id);
     this.root = $('countdown');
     this.ring = $('countdown-ring');
+    this.line = $('countdown-line');
     this.label = $('countdown-label');
     this.time = $('countdown-time');
     this.end = $('countdown-end');
     this.percent = $('countdown-percent');
     this.lastSecond = null;
+  }
+
+  // design：'photo' | 'album' | 'clock'
+  setDesign(design) {
+    this.root.dataset.design = design;
+    loadDesignFonts();
   }
 
   // total：自動終了までの全体の長さ、remaining：残り、endAt：終了予定の時刻、paused：一時停止中か
@@ -71,6 +80,7 @@ export class Countdown {
     this.percent.textContent = `${Math.min(100, Math.floor(((total - remaining) / total) * 100))}%`;
     // リングは残りの割合だけ残す（pathLength=100）
     this.ring.style.strokeDashoffset = String(100 - (remaining / total) * 100);
+    this.line.style.transform = `scaleX(${remaining / total})`;
 
     // 残り60秒：1秒ごとに数字全体を弾ませる
     const second = Math.ceil(remaining / 1000);

@@ -5,6 +5,7 @@ import { Review } from './review.js';
 import { Countdown, remainingText } from './countdown.js';
 import { WorldCard } from './world/card.js';
 import { MiniWindow } from './mini.js';
+import { DESIGN_NAMES } from './overlay.js';
 import { getWorld } from './world/worlds.js';
 import * as dashboardSync from './dashboard-sync.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
@@ -56,6 +57,7 @@ const el = {
   autoStopTime: $('auto-stop-time'),
   autoStopHelp: $('auto-stop-help'),
   timerPlaces: [...document.querySelectorAll('input[name="timer-place"]')],
+  designs: [...document.querySelectorAll('input[name="design"]')],
   countdown: $('countdown'),
   stage: document.querySelector('.stage'),
   settingsToggle: $('settings-toggle'),
@@ -84,6 +86,7 @@ const DEFAULTS = {
   autoStop: '',
   autoStopTime: '23:00',
   timerPlace: 'below',
+  design: 'photo',
   settingsOpen: true,
   previewHidden: false,
   autoBlind: false,
@@ -266,6 +269,7 @@ function render() {
   for (const input of [el.cameraSelect, el.qualitySelect, el.lengthInput, el.autoStopSelect, el.autoStopTime, ...el.lengthPresets, ...el.aspectRadios]) {
     input.disabled = locked;
   }
+  for (const radio of el.designs) radio.disabled = review.exporting;
   el.newButton.disabled = review.exporting;
   el.discardButton.disabled = review.exporting;
   renderAutoStop(active, paused);
@@ -608,6 +612,13 @@ el.autoStopSelect.addEventListener('change', () => {
   }
   render();
 });
+for (const radio of el.designs) {
+  radio.addEventListener('change', () => {
+    settings.design = radio.value;
+    countdown.setDesign(settings.design);
+    review.optionsChanged();
+  });
+}
 for (const radio of el.timerPlaces) {
   radio.addEventListener('change', () => {
     settings.timerPlace = radio.value;
@@ -740,6 +751,9 @@ async function init() {
   el.autoMiniCheck.closest('label').hidden = !MiniWindow.supported;
   if (!['below', 'overlay'].includes(settings.timerPlace)) settings.timerPlace = DEFAULTS.timerPlace;
   for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
+  if (!DESIGN_NAMES.includes(settings.design)) settings.design = DEFAULTS.design;
+  for (const radio of el.designs) radio.checked = radio.value === settings.design;
+  countdown.setDesign(settings.design);
   placeTimer();
   applySettingsOpen();
   el.worldCheck.checked = settings.world;

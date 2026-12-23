@@ -1,17 +1,29 @@
 // ワールドの見本：図鑑の小さな画像と、つまんで回せる3Dの見本（育ち具合を変えられる）
 // 群島とは別の、小さな描画を1つだけ使い回す
 import { THREE, group } from '../world/kit.js';
-import { buildWorld } from './loaders.js';
+import { LOADERS, buildWorld } from './loaders.js';
 import { getWorld } from '../world/worlds.js';
 import { TIMES } from './environment.js';
 import { Sky } from './sky.js';
+import { setAmbient } from '../world/surface.js';
+
+// 図鑑の一覧の画像（前もって作ってある）。このファイルと同じ版の印を付けて、古い画像が残らないようにする
+export const thumbUrl = (id) => new URL(`../../icons/worlds/${id}.jpg${new URL(import.meta.url).search}`, import.meta.url).href;
 
 export class WorldPreview {
   constructor() {
+    this.live = null;
+    this.ready = false;
+  }
+
+  // 最初に使うときに準備する（ページを開くのを遅らせない）
+  prepare() {
+    if (this.ready) return;
+    this.ready = true;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'wp-preview-canvas';
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.scene = new THREE.Scene();
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -32,25 +44,35 @@ export class WorldPreview {
     sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
     this.scene.add(sun);
-    this.cache = new Map(); // 図鑑の画像
-    this.queue = Promise.resolve();
     this.current = null; // { holder, world, minutes }
     this.controls = null;
     this.running = false;
   }
 
+  draw() {
+    setAmbient(TIMES.day);
+    this.renderer.render(this.scene, this.camera);
+  }
+
   async show(id, minutes) {
     this.clear();
     const holder = group();
-    this.scene.add(holder);
+    const token = (this.token = {});
     const world = await buildWorld(id, holder);
+    if (this.token !== token) return null; // 待っている間に、別のワールドに変わった
+    this.scene.add(holder);
     this.current = { holder, world, minutes, id };
     world.update(minutes, 0, false);
     return this.current;
   }
 
   clear() {
-    if (this.current) this.scene.remove(this.current.holder);
+    this.token = null;
+    if (this.current) {
+      this.scene.remove(this.current.holder);
+      // 使い終わった形を GPU から片づける
+      this.current.holder.traverse((o) => !o.geometry?.userData.shared && o.geometry?.dispose());
+    }
     this.current = null;
   }
 
@@ -65,32 +87,32 @@ export class WorldPreview {
     this.distance = distance;
   }
 
-  // 完成した姿の小さな画像（図鑑の一覧用）。順番に作って、作ったものは覚えておく
-  snapshot(id, baseMinutes = 600) {
-    if (this.cache.has(id)) return Promise.resolve(this.cache.get(id));
-    const job = this.queue.then(async () => {
-      if (this.cache.has(id)) return this.cache.get(id);
-      const wasLive = this.live;
-      this.stopLive();
-      this.renderer.setSize(640, 400, false);
-      this.camera.aspect = 640 / 400;
-      this.camera.updateProjectionMatrix();
-      await this.show(id, baseMinutes);
-      this.frame();
-      this.renderer.render(this.scene, this.camera);
-      const url = this.canvas.toDataURL('image/jpeg', 0.85);
-      this.clear();
-      this.cache.set(id, url);
-      if (wasLive) this.startLive(wasLive.container, wasLive.id, wasLive.minutes);
-      return url;
-    });
-    this.queue = job.catch(() => {});
-    return job;
+  // 完成した姿の小さな画像。tools/make_thumbs.js が、図鑑の一覧用の画像を作るのに使う
+  async snapshot(id, minutes) {
+    this.prepare();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(640, 400, false);
+    this.camera.aspect = 640 / 400;
+    this.camera.updateProjectionMatrix();
+    await this.show(id, minutes);
+    this.frame();
+    this.draw();
+    return this.canvas.toDataURL('image/jpeg', 0.85);
   }
 
   // つまんで回せる見本を container に出す
   async startLive(container, id, minutes) {
-    this.live = { container, id, minutes };
+    const live = { container, id, minutes };
+    this.live = live;
+    // 3D の組み立ては重いので、先に画像を見せてから始める
+    container.style.backgroundImage = `url(${thumbUrl(id)})`;
+    container.replaceChildren();
+    await new Promise((done) => setTimeout(done, 80));
+    if (this.live !== live) return;
+    this.prepare();
+    await LOADERS[id]?.();
+    if (this.live !== live) return;
+    this.canvas.style.opacity = '0';
     container.replaceChildren(this.canvas);
     this.canvas.style.width = '100%';
     this.canvas.style.height = '100%';
@@ -99,7 +121,7 @@ export class WorldPreview {
     this.resizeObserver ??= new ResizeObserver(() => this.live && this.fit(this.live.container));
     this.resizeObserver.disconnect();
     this.resizeObserver.observe(container);
-    await this.show(id, minutes);
+    if (!(await this.show(id, live.minutes))) return;
     this.frame();
     if (!this.controls) {
       this.controls = new THREE.OrbitControls(this.camera, this.canvas);
@@ -108,6 +130,11 @@ export class WorldPreview {
     Object.assign(this.controls, { minDistance: this.distance * 0.25, maxDistance: this.distance * 1.8 });
     this.controls.target.copy(this.target);
     this.controls.update();
+    // 描く準備（シェーダー）ができてから、画像と入れ替える
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.live !== live) return;
+    this.draw();
+    this.canvas.style.opacity = '';
     if (this.running) return;
     this.running = true;
     const loop = (now) => {
@@ -117,7 +144,7 @@ export class WorldPreview {
       }
       this.controls.update();
       if (this.current) this.current.world.update(this.current.minutes, now / 1000, !matchMedia('(prefers-reduced-motion: reduce)').matches);
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

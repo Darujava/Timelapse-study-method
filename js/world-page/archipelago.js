@@ -6,8 +6,10 @@ import { baseIsland, buildWorld } from './loaders.js';
 import { mistRing } from './sky.js';
 import { shoreline } from './water.js';
 
-// 影は3フレームに1回だけ描き直す（影の計算は重いので）
-const SHADOW_EVERY = 3;
+// 影の描き直しは重く、そのコマだけ遅れてカクつく。
+// 触っている間は、見ている範囲が変わったときだけ描き直す。触っていないときは、舟や人の影のためにときどき描き直す
+const SHADOW_IDLE_MS = 400;
+const TOUCH_MS = 1200;
 // 描画の細かさ（devicePixelRatio）を、重さに合わせて自動で上げ下げする範囲
 const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
 const MIN_DPR = 0.75;
@@ -40,6 +42,9 @@ export class Archipelago {
     this.running = false;
     this.lastFrame = 0;
     this.lastDraw = 0;
+    this.lastShadow = 0;
+    this.shadowDirty = true;
+    this.calm = false; // 図鑑などを広げている間は true（背景を控えめに描く）
     this.lastInteraction = performance.now();
     this.flight = null;
 
@@ -52,6 +57,7 @@ export class Archipelago {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.frame = 0;
     this.frameTimes = [];
+    this.dprLimit = MAX_DPR;
     this.lastDprChange = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 1400);
@@ -70,7 +76,15 @@ export class Archipelago {
       maxPolarAngle: 1.32,
       autoRotateSpeed: 0.7, // 触っていない間は毎秒30回なので、60回のときの倍にして同じ速さにする
     });
-    this.controls.addEventListener('start', () => this.touch());
+    this.dragging = false;
+    this.controls.addEventListener('start', () => {
+      this.dragging = true;
+      this.touch();
+    });
+    this.controls.addEventListener('end', () => {
+      this.dragging = false;
+      this.touch();
+    });
     this.controls.addEventListener('change', () => this.wake());
 
     this.raycaster = new THREE.Raycaster();
@@ -105,6 +119,7 @@ export class Archipelago {
 
   setTime(key) {
     this.env.setTime(key);
+    this.shadowDirty = true;
   }
 
   // 島のリストに合わせて、島を足したり、育ち具合を変えたりする
@@ -137,6 +152,7 @@ export class Archipelago {
     this.placeholder.index = nextIndex;
     this.placeholder.group.position.copy(islandPosition(nextIndex));
     this.placeholder.group.visible = Boolean(placeholder);
+    this.shadowDirty = true;
     this.start();
   }
 
@@ -247,7 +263,7 @@ export class Archipelago {
         return;
       }
       // 画面の更新に合わせて毎回描く（なめらかさ優先）。重いときは解像度を下げる
-      const idle = !this.flight && now - this.lastInteraction > IDLE_ROTATE_MS;
+      const idle = !this.flight && !this.dragging && (this.calm || now - this.lastInteraction > IDLE_ROTATE_MS);
       if (idle && now - this.lastDraw < IDLE_FRAME_MS) {
         requestAnimationFrame(loop);
         return;
@@ -266,13 +282,16 @@ export class Archipelago {
     // タブを隠していた間などの長い空きは数えない
     if (this.lastFrame && now - this.lastFrame < 200) this.frameTimes.push(now - this.lastFrame);
     this.lastFrame = now;
-    if (this.frameTimes.length < 40) return;
+    if (this.frameTimes.length < 30) return;
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
     this.frameTimes = [];
-    if (now - this.lastDprChange < 1500) return;
+    if (now - this.lastDprChange < 800) return;
     let next = this.dpr;
-    if (avg > 22 && this.dpr > MIN_DPR) next = Math.max(MIN_DPR, this.dpr - 0.25);
-    else if (avg < 13 && this.dpr < MAX_DPR) next = Math.min(MAX_DPR, this.dpr + 0.25);
+    // 毎秒60回から1割ほど落ちたら下げる。一度重かった細かさには戻さない（上げ下げのくり返しもカクつきになる）
+    if (avg > 18.5 && this.dpr > MIN_DPR) {
+      next = Math.max(MIN_DPR, this.dpr - (avg > 28 ? 0.5 : 0.25));
+      this.dprLimit = next;
+    } else if (avg < 13 && this.dpr < this.dprLimit) next = Math.min(this.dprLimit, this.dpr + 0.25);
     if (next !== this.dpr) {
       this.dpr = next;
       this.renderer.setPixelRatio(next);
@@ -299,7 +318,6 @@ export class Archipelago {
   draw(now) {
     const moving = !this.reducedMotion();
     this.frame += 1;
-    if (this.frame % SHADOW_EVERY === 0) this.renderer.shadowMap.needsUpdate = true;
     const time = now / 1000;
     if (this.flight) {
       const f = this.flight;
@@ -310,9 +328,15 @@ export class Archipelago {
       if (t >= 1) this.flight = null;
     }
     // しばらく触らなければ、ゆっくり回る（動きを減らす設定では回さない）
-    this.controls.autoRotate = moving && !this.flight && now - this.lastInteraction > IDLE_ROTATE_MS;
+    this.controls.autoRotate = moving && !this.flight && !this.dragging && now - this.lastInteraction > IDLE_ROTATE_MS;
     this.controls.update();
-    this.env.focus(this.controls.target, this.camera.position.distanceTo(this.controls.target));
+    const moved = this.env.focus(this.controls.target, this.camera.position.distanceTo(this.controls.target));
+    const still = !this.flight && !this.dragging && now - this.lastInteraction > TOUCH_MS;
+    if (moved || this.shadowDirty || (still && now - this.lastShadow > SHADOW_IDLE_MS)) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.lastShadow = now;
+      this.shadowDirty = false;
+    }
     this.env.update(time, moving, this.camera);
     this.thinGrass();
     for (const entry of this.entries.values()) entry.world?.update(entry.minutes ?? 0, time, moving);

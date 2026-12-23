@@ -31,6 +31,7 @@ export default class Garden extends StagedWorld {
   }
 
   tick(minutes, time, moving) {
+    this.hideGroundUnder('moss');
     const { sakura, koi, bloom, complete, lantern } = this.parts;
 
     // 桜：45分から480分にかけて大きくなり、花が増える

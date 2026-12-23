@@ -1,6 +1,6 @@
 // ワールド作りの共通部品：材質、メッシュ、乱数、形の揺らぎ、段階ごとに育つ仕組み
 import * as THREE from '../../vendor/three.js';
-import { applySurface } from './surface.js';
+import { surfaceMaterial } from './surface.js';
 import { landform, roundOutline } from './nature.js';
 
 export { THREE };
@@ -11,10 +11,9 @@ const materials = new Map();
 export function mat(color, { surface, ...extra } = {}) {
   const key = `${color}:${surface ?? ''}:${JSON.stringify(extra)}`;
   if (!materials.has(key)) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
     const smoothOnly = extra.transparent || extra.emissive || extra.metalness || extra.roughness < 0.3;
-    if (surface || !smoothOnly) applySurface(m, surface ?? 'plain');
-    materials.set(key, m);
+    const textured = surface || !smoothOnly;
+    materials.set(key, textured ? surfaceMaterial(surface ?? 'plain', { color, ...extra }) : new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra }));
   }
   return materials.get(key);
 }
@@ -187,6 +186,12 @@ export class StagedWorld {
     this.started = true;
     // 部品ごとの成長や動き（各ワールドで定義）
     this.tick(minutes, animate ? time : 0, animate);
+  }
+
+  // 草など（cover）が島をおおったら、下の地面は見えないので描かない
+  hideGroundUnder(cover) {
+    const { ground } = this.parts.island.userData;
+    ground.visible = !(this.slots[cover].visible && this.slots[cover].scale.x === 1);
   }
 
   // eslint-disable-next-line no-unused-vars

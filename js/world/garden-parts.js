@@ -58,7 +58,7 @@ export function moss() {
     if (occupied(Math.cos(a) * d, Math.sin(a) * d)) continue;
     mounds.push({ position: [Math.cos(a) * d, 0.04, Math.sin(a) * d], rotation: [0, r() * 6, 0], scale: [0.25 + r() * 0.35, 0.1 + r() * 0.08, 0.25 + r() * 0.35], color: r() > 0.5 ? '#4c6b2c' : '#587834' });
   }
-  g.add(instanced(rockGeometry(8, 4), mat('#ffffff', { surface: 'grass', roughness: 1 }), mounds));
+  g.add(instanced(rockGeometry(8, 3), mat('#ffffff', { surface: 'grass', roughness: 1 }), mounds));
   g.add(grass(OUTLINE, { count: 3400, avoid: occupied }));
   return g;
 }

@@ -94,6 +94,18 @@ export function rippleTexture() {
 // 風と波の時計（環境が毎フレーム進める）
 export const clock = { value: 0 };
 
+// 空と地面からの光。つやのない材質は、環境マップを読む代わりにこの2色で照らす（ずっと軽い）。
+// 群島と図鑑の見本で時間帯が違うことがあるので、どちらも描く直前に setAmbient を呼ぶ
+const ambient = { uSkyLight: { value: new THREE.Color() }, uGroundLight: { value: new THREE.Color() } };
+export function setAmbient({ skyTop, horizon, cloud, ambient: strength }) {
+  ambient.uSkyLight.value.set(horizon).lerp(cloudColor.set(cloud), 0.3).lerp(topColor.set(skyTop), 0.42).multiplyScalar(strength * 0.85);
+  ambient.uGroundLight.value.set(horizon).multiplyScalar(strength * 0.55);
+}
+const cloudColor = new THREE.Color();
+const topColor = new THREE.Color();
+const AMBIENT_HEAD = '\nuniform vec3 uSkyLight, uGroundLight;';
+const AMBIENT_LIGHT = 'reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(uGroundLight, uSkyLight, inverseTransformDirection(normal, viewMatrix).y * 0.5 + 0.5);';
+
 // 質感の種類。scale：模様の細かさ [x, y, z]、tint：色むら、bump：凹凸、crack：ひび・筋の濃さ
 const SURFACES = {
   plain: { scale: [0.45, 0.45, 0.45], tint: 0.16, bump: 0, crack: 0 }, // 色むらだけ（軽い）
@@ -155,8 +167,14 @@ const FRAGMENT_NORMAL = `
 }
 #endif`;
 
-// 材質に質感を付ける
-export function applySurface(material, name) {
+// 質感のある材質を作る。岩・土・木などはつやがないので、計算の軽い Lambert を使う
+export function surfaceMaterial(name, { roughness = 0.8, metalness = 0, ...options }) {
+  const matte = Boolean(SURFACES[name]?.bump);
+  const material = matte ? new THREE.MeshLambertMaterial(options) : new THREE.MeshStandardMaterial({ ...options, roughness, metalness });
+  return applySurface(material, name, matte);
+}
+
+function applySurface(material, name, matte) {
   const s = SURFACES[name] ?? SURFACES.plain;
   if (s.bump) material.defines = { ...material.defines, SURF_FULL: '' };
   const uniforms = {
@@ -165,12 +183,13 @@ export function applySurface(material, name) {
     uSurfParams: { value: new THREE.Vector3(s.tint, s.bump, s.crack) },
   };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, ambient);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;\nvarying vec3 vSurfNormal;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
+      .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}${AMBIENT_HEAD}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${matte ? AMBIENT_LIGHT : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${FRAGMENT_COLOR}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${FRAGMENT_NORMAL}`);
   };
@@ -179,9 +198,9 @@ export function applySurface(material, name) {
 }
 
 // 葉と草の材質：裏から見ても暗くならず、風で少しゆれる
-export function leafMaterial({ color = '#ffffff', sway = 0.02, roughness = 0.75, translucent = 0.25 } = {}) {
-  const material = new THREE.MeshStandardMaterial({ color, roughness, vertexColors: true, side: THREE.DoubleSide });
-  const uniforms = { uTime: clock, uSway: { value: sway }, uTranslucent: { value: translucent } };
+export function leafMaterial({ color = '#ffffff', sway = 0.02, translucent = 0.25 } = {}) {
+  const material = new THREE.MeshLambertMaterial({ color, vertexColors: true, side: THREE.DoubleSide });
+  const uniforms = { ...ambient, uTime: clock, uSway: { value: sway }, uTranslucent: { value: translucent } };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -200,12 +219,13 @@ export function leafMaterial({ color = '#ffffff', sway = 0.02, roughness = 0.75,
 #include <project_vertex>`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTranslucent;')
+      .replace('#include <common>', '#include <common>\nuniform float uTranslucent;' + AMBIENT_HEAD)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
       // 逆光で葉が透ける
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
+${AMBIENT_LIGHT}
 #if NUM_DIR_LIGHTS > 0
   reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * uTranslucent * 0.32 * max(0.0, 0.4 - dot(normal, directionalLights[0].direction));
 #endif`,

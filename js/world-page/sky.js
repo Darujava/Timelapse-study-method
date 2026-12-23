@@ -140,7 +140,7 @@ void main() {
   float body = 1.0 - smoothstep(0.18, 0.98, r + (n - 0.5) * 0.95);
   // 地面や海と交わる所に切り口が見えないように、近づくほど薄くする
   float ground = mix(0.12, -1.3, smoothstep(uIsland - 0.5, uIsland + 0.9, length(vFlat)));
-  float alpha = body * 0.62 * vNear * smoothstep(ground, ground + 1.2, vHeight);
+  float alpha = body * 0.72 * vNear * smoothstep(ground, ground + 1.2, vHeight);
   if (alpha < 0.006) discard;
   // ふくらみに合わせた陰影
   vec3 bulge = normalize(vec3(vUv + (vec2(a.g, b.r) - 0.5) * 0.9, sqrt(max(0.06, 1.0 - min(1.0, r * r)))));
@@ -215,11 +215,12 @@ export function cumulus(r) {
 export function mistRing() {
   const r = rng(31);
   const puffs = [];
-  for (let k = 0; k < 84; k++) {
-    const a = (k / 84) * Math.PI * 2 + r() * 0.2;
+  const COUNT = 48; // 半透明の重なりは描画が重いので、数は控えめにして1つを大きくする
+  for (let k = 0; k < COUNT; k++) {
+    const a = (k / COUNT) * Math.PI * 2 + r() * 0.2;
     const d = 4.3 + r() * 2.6;
     const y = 0.1 + r() ** 1.6 * 2.3;
-    puffs.push({ position: [Math.cos(a) * d, y, Math.sin(a) * d], size: 1.3 + r() * 1.3, shade: 0.45 + Math.min(1, y / 1.6) * 0.55 });
+    puffs.push({ position: [Math.cos(a) * d, y, Math.sin(a) * d], size: 1.6 + r() * 1.35, shade: 0.45 + Math.min(1, y / 1.6) * 0.55 });
   }
   return new CloudBank(puffs, { island: 6.4 });
 }

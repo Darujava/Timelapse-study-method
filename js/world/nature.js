@@ -1,6 +1,6 @@
 // 自然の形：島の地形（崖・岩・地面）、岩、草、木の葉のかたまり
 import * as THREE from '../../vendor/three.js';
-import { applySurface, leafMaterial } from './surface.js';
+import { leafMaterial, surfaceMaterial } from './surface.js';
 
 export const SEA_LEVEL = -1.3;
 
@@ -152,7 +152,7 @@ function paint(geo, colorAt) {
 
 const surfaceMats = new Map();
 export function groundMat(surface) {
-  if (!surfaceMats.has(surface)) surfaceMats.set(surface, applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, vertexColors: true }), surface));
+  if (!surfaceMats.has(surface)) surfaceMats.set(surface, surfaceMaterial(surface, { color: '#ffffff', vertexColors: true }));
   return surfaceMats.get(surface);
 }
 
@@ -161,7 +161,7 @@ export function cliff(outline, { soil = '#6b4e35', rock = '#857a6d', moss = '#5d
   const dirs = outward(outline);
   const [cx, cz] = centerOf(outline);
   const rows = [];
-  const ROWS = 46;
+  const ROWS = 36;
   const BOTTOM = -5.9;
   for (let j = 0; j <= ROWS; j++) {
     const t = j / ROWS;
@@ -214,7 +214,7 @@ export function ground(outline, { color = '#5f7a38', color2, y = 0.1, surface = 
   const dirs = outward(outline);
   const [cx, cz] = centerOf(outline);
   const rows = [];
-  const RINGS = 34;
+  const RINGS = 20;
   for (let j = 0; j <= RINGS; j++) {
     const s = 1 - (j / RINGS) * 0.9999; // 外から内へ
     rows.unshift(
@@ -279,6 +279,7 @@ export function rockGeometry(seed = 1, detail = 5) {
     }
     geo.computeVertexNormals();
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
+    geo.userData.shared = true; // 島どうしで使い回す（片づけない）
     rockGeometries.set(key, geo);
   }
   return rockGeometries.get(key);
@@ -308,7 +309,7 @@ export function shoreRocks(outline, { rock = '#7d7468', seed = 1, count = 34, av
   const base = new THREE.Color(rock);
   spots.forEach((list, v) => {
     if (!list.length) return;
-    const im = new THREE.InstancedMesh(rockGeometry(40 + v, 4), rockMat(), list.length);
+    const im = new THREE.InstancedMesh(rockGeometry(40 + v, 3), rockMat(), list.length);
     list.forEach(([m, shade], i) => {
       im.setMatrixAt(i, m);
       im.setColorAt(i, base.clone().multiplyScalar(shade));
@@ -321,7 +322,7 @@ export function shoreRocks(outline, { rock = '#7d7468', seed = 1, count = 34, av
 
 let rockMaterial = null;
 export function rockMat() {
-  rockMaterial ??= applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 }), 'rock');
+  rockMaterial ??= surfaceMaterial('rock', { color: '#ffffff' });
   return rockMaterial;
 }
 
@@ -329,7 +330,10 @@ export function rockMat() {
 export function landform({ outline = roundOutline(), top = '#66793c', top2 = '#4d6032', surface = 'grass', soil, rock, moss, seed = 1, tint, avoidRocks, y = 0.1 } = {}) {
   const g = new THREE.Group();
   g.add(cliff(outline, { soil, rock, moss, seed, rim: y - 0.14 }), shoreRocks(outline, { rock, seed, avoid: avoidRocks }));
-  if (top) g.add(ground(outline, { color: top, color2: top2, surface, tint, y }));
+  if (top) {
+    g.userData.ground = ground(outline, { color: top, color2: top2, surface, tint, y });
+    g.add(g.userData.ground);
+  }
   return g;
 }
 
@@ -428,6 +432,7 @@ function tuft() {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.userData.shared = true;
   tuftGeometry = geo;
   return geo;
 }
@@ -435,7 +440,7 @@ function tuft() {
 let grassMaterial = null;
 // 地面に草を生やす。avoid(x, z) が true の場所には生やさない
 export function grass(outline, { count = 2600, colors = ['#758a42', '#657d39', '#8f9650', '#566e35'], height = 0.15, y = 0.06, seed = 4, avoid, heightAt } = {}) {
-  grassMaterial ??= leafMaterial({ sway: 0.012, roughness: 0.85, translucent: 0.35 });
+  grassMaterial ??= leafMaterial({ sway: 0.012, translucent: 0.35 });
   const r = rng(seed);
   const palette = colors.map((c) => new THREE.Color(c));
   const [cx, cz] = centerOf(outline);
@@ -533,6 +538,7 @@ export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  geo.userData.shared = true;
   clumps.set(key, geo);
   return geo;
 }
@@ -540,7 +546,7 @@ export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
 const leafMats = new Map();
 export function leafMat(kind = 'leaf') {
   if (!leafMats.has(kind)) {
-    const options = { leaf: { sway: 0.012 }, tree: { sway: 0.003 }, blossom: { sway: 0.012, roughness: 0.65, translucent: 0.45 }, needle: { sway: 0.004, translucent: 0.15 } }[kind];
+    const options = { leaf: { sway: 0.012 }, tree: { sway: 0.003 }, blossom: { sway: 0.012, translucent: 0.45 }, needle: { sway: 0.004, translucent: 0.15 } }[kind];
     leafMats.set(kind, leafMaterial(options));
   }
   return leafMats.get(kind);

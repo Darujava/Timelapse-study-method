@@ -25,8 +25,15 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
     return c;
   }
 
+  // 建物の外まわりの四角。先にこれで外れているものを除く（輪郭の点が多く、全部調べると重い）
+  const boxes = data.buildings.map((b) => {
+    const xs = b.o.map((q) => q[0]);
+    const zs = b.o.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  });
+  const nearBox = ([x, z], margin, [x0, z0, x1, z1]) => x >= x0 - margin && x <= x1 + margin && z >= z0 - margin && z <= z1 + margin;
   const insideBuilding = (p, margin = 0) =>
-    data.buildings.some((b) => [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].some(([dx, dz]) => pointInPolygon([p[0] + dx, p[1] + dz], b.o)));
+    data.buildings.some((b, i) => nearBox(p, margin, boxes[i]) && [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].some(([dx, dz]) => pointInPolygon([p[0] + dx, p[1] + dz], b.o)));
 
   // 輪郭を y から height だけ押し出す
   function footprint(outline, height, y = 0) {

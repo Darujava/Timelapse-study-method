@@ -5,6 +5,7 @@ import { WORLDS, scaledStages, stageInfo, finishMinutes, baseMinutes } from '../
 import { isComplete } from '../world/progress.js';
 import { minutesText } from '../world/card.js';
 import { escapeHtml } from '../ui.js';
+import { thumbUrl } from './preview.js';
 
 const ORDER = ['garden', 'botanical', 'harbor', 'snow', 'aquarium', 'observatory', 'station', 'sannomiya', 'expo', 'kyoto', 'osaka', 'tokyo', 'campus'];
 
@@ -49,11 +50,7 @@ export class Catalog {
       .join('');
     body.innerHTML = `<p class="wp-text">${this.keysText()}</p><div class="wp-worlds">${cards}</div>`;
     body.querySelectorAll('[data-world]').forEach((b) => b.addEventListener('click', () => this.onOpenWorld?.(b.dataset.world)));
-    // 画像は順番に作る（はじめは少し時間がかかる）
-    body.querySelectorAll('[data-thumb]').forEach(async (slot) => {
-      const url = await this.preview.snapshot(slot.dataset.thumb);
-      if (slot.isConnected) slot.style.backgroundImage = `url(${url})`;
-    });
+    body.querySelectorAll('[data-thumb]').forEach((slot) => (slot.style.backgroundImage = `url(${thumbUrl(slot.dataset.thumb)})`));
   }
 
   // 1つのワールドの詳しい情報
@@ -107,7 +104,8 @@ export class Catalog {
       this.preview.setMinutes(baseMinutes(w, minutes));
     };
     slider.addEventListener('input', sync);
-    this.preview.startLive(body.querySelector('[data-preview]'), id, baseMinutes(w, finish)).then(sync);
+    this.preview.startLive(body.querySelector('[data-preview]'), id, baseMinutes(w, finish));
+    sync(); // 3D の準備を待たずに、段階の一覧を出す
 
     body.querySelector('[data-action="start"]')?.addEventListener('click', () => this.onStart(id));
     body.querySelector('[data-action="unlock"]')?.addEventListener('click', async () => {

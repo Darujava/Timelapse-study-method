@@ -188,6 +188,7 @@ function openWorld(id) {
 
 function closeSheet() {
   sheetMode = null;
+  archipelago.calm = false;
   preview.stopLive();
   el.sheet.hidden = true;
   el.listButton.setAttribute('aria-expanded', 'false');
@@ -217,6 +218,7 @@ function renderSheet() {
   el.listButton.setAttribute('aria-expanded', String(listy));
   // 図鑑は大きく見られるよう、シートを広げる
   el.sheet.dataset.size = ['catalog', 'world'].includes(sheetMode.type) ? 'wide' : '';
+  archipelago.calm = ['catalog', 'world'].includes(sheetMode.type);
   if (sheetMode.type !== 'world') preview.stopLive();
   if (sheetMode.type === 'list') return renderList();
   if (sheetMode.type === 'catalog') return renderCatalog();

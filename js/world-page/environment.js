@@ -1,6 +1,6 @@
 // ワールドページの環境：海・空・雲・星と、時間帯（朝・昼・夕・夜）
 import { THREE, rng, ambience } from '../world/kit.js';
-import { clock } from '../world/surface.js';
+import { clock, setAmbient } from '../world/surface.js';
 import { Sky, cumulus, cloudUniforms } from './sky.js';
 import { Water } from './water.js';
 
@@ -90,7 +90,7 @@ export class Environment {
     this.sun.color.set(t.sun);
     this.sun.intensity = t.sunIntensity;
     this.sunDir.set(...t.sunPos).normalize();
-    this.water.setColors(t.sea, t.shallow, t.horizon);
+    this.water.setColors(t, this.sunDir);
     this.stars.material.opacity = t.stars;
     this.stars.visible = t.stars > 0;
     cloudUniforms.uLit.value.set(t.puff[0]);
@@ -98,21 +98,28 @@ export class Environment {
     cloudUniforms.uSun.value.copy(this.sunDir);
   }
 
-  // 影は見ている範囲だけに使う（寄るほど、くっきりする）
+  // 影は見ている範囲だけに使う（寄るほど、くっきりする）。範囲が変わったら true を返す
   focus(target, distance) {
     const reach = Math.min(70, Math.max(11, distance * 0.62));
     const camera = this.sun.shadow.camera;
+    let changed = false;
     if (Math.abs(camera.right - reach) > reach * 0.12) {
       Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 260 });
       camera.updateProjectionMatrix();
+      changed = true;
     }
     // 影の縁がちらつかないように、少しずつ動かす
-    const step = reach / 8;
-    this.sun.target.position.set(Math.round(target.x / step) * step, 0, Math.round(target.z / step) * step);
+    const step = camera.right / 8;
+    const x = Math.round(target.x / step) * step;
+    const z = Math.round(target.z / step) * step;
+    changed ||= x !== this.sun.target.position.x || z !== this.sun.target.position.z;
+    this.sun.target.position.set(x, 0, z);
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 130);
+    return changed;
   }
 
   update(time, moving, camera) {
+    setAmbient(TIMES[this.time] ?? TIMES.day);
     this.sky.dome.position.copy(camera.position);
     if (moving) {
       clock.value = time;

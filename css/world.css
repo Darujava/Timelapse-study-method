@@ -620,7 +620,7 @@ button.wp-pill:hover:not(.wp-pill-primary) {
   overflow: hidden;
   aspect-ratio: 16 / 10;
   border-radius: var(--corner-large, 16px);
-  background: var(--md-surface-container-highest);
+  background: var(--md-surface-container-highest) center / cover no-repeat;
   touch-action: none;
 }
 

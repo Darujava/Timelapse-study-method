@@ -80,9 +80,20 @@ export const REPLACED_IDS = [];
 // 作り直した駅舎の足もと（木や人を置かないように）
 export const EXTRA_FOOTPRINTS = [];
 
+// 輪郭と、その外まわりの四角（先に四角で外れているものを除く）
+let footprints = null;
 export function insideBuilding(p, margin = 0) {
-  const polys = STATION.buildings.filter((b) => !REPLACED_IDS.includes(b.id)).map((b) => b.edge ?? b.outline).concat(EXTRA_FOOTPRINTS);
-  return polys.some((poly) => {
+  footprints ??= STATION.buildings
+    .filter((b) => !REPLACED_IDS.includes(b.id))
+    .map((b) => b.edge ?? b.outline)
+    .concat(EXTRA_FOOTPRINTS)
+    .map((poly) => {
+      const xs = poly.map((q) => q[0]);
+      const zs = poly.map((q) => q[1]);
+      return { poly, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    });
+  return footprints.some(({ poly, x0, x1, z0, z1 }) => {
+    if (p[0] < x0 - margin || p[0] > x1 + margin || p[1] < z0 - margin || p[1] > z1 + margin) return false;
     if (!margin) return pointInPolygon(p, poly);
     return [[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].some(([dx, dz]) => pointInPolygon([p[0] + dx, p[1] + dz], poly));
   });

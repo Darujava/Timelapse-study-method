@@ -3,15 +3,25 @@ import { THREE } from '../world/kit.js';
 import { clock, noiseTexture, rippleTexture } from '../world/surface.js';
 import { SEA_LEVEL, fbm3 } from '../world/nature.js';
 
+// 空の映り込み（sky.js の空と同じ計算を、雲なしで行う）。
+// 環境マップを読むより軽いので、画面の大半を占める海ではこちらを使う
+const skyLight = {
+  uTop: { value: new THREE.Color() },
+  uGlow: { value: new THREE.Color() },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uSunColor: { value: new THREE.Color() },
+  uAmbient: { value: 1 },
+};
 const haze = { value: new THREE.Color() }; // 水平線の霞の色（空の地平線と同じ）
 
 function waterMaterial({ shore = false } = {}) {
-  const material = new THREE.MeshStandardMaterial({ color: '#0f4a63', roughness: 0.14, metalness: 0, transparent: shore, depthWrite: !shore });
+  const material = new THREE.MeshLambertMaterial({ color: '#0f4a63', transparent: shore, depthWrite: !shore });
   const uniforms = {
     uTime: clock,
     uRipple: { value: rippleTexture() },
     uNoise: { value: noiseTexture() },
     uHaze: haze,
+    ...skyLight,
     uShallow: { value: new THREE.Color('#3d9a9a') },
   };
   material.userData.uniforms = uniforms;
@@ -28,7 +38,8 @@ varying vec3 vSea;
 ${shore ? 'varying float vShore;' : ''}
 uniform float uTime;
 uniform sampler2D uRipple, uNoise;
-uniform vec3 uShallow, uHaze;`,
+uniform vec3 uShallow, uHaze, uTop, uGlow, uSunDir, uSunColor;
+uniform float uAmbient;`,
       )
       .replace(
         '#include <color_fragment>',
@@ -67,7 +78,21 @@ normal = normalize((viewMatrix * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 
       // 霞は色の仕上げの前にかけて、水平線で空の色とぴったりつなげる
       .replace('#include <fog_fragment>', '')
       .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, smoothstep(fogNear, fogFar, vFogDepth));\n#include <tonemapping_fragment>')
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.34, 1.0 - exp(-seaFar * 0.008));${shore ? '\nroughnessFactor = mix(roughnessFactor, 0.9, foam);' : ''}`);
+      .replace(
+        '#include <opaque_fragment>',
+        `vec3 seaN = normalize(vec3(-slope.x, 1.0, -slope.y));
+vec3 seaV = normalize(cameraPosition - vSea);
+vec3 seaR = reflect(-seaV, seaN);
+float rise = max(seaR.y, 0.0);
+float toSun = max(dot(seaR, uSunDir), 0.0);
+vec3 mirror = mix(uHaze, uTop, 1.0 - exp(-rise * 2.8)) + uGlow * (pow(toSun, 6.0) * 0.22 + pow(toSun, 48.0) * 0.45);
+float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(seaN, seaV), 0.0), 5.0);
+fresnel = min(fresnel, 0.62)${shore ? ' * (1.0 - foam)' : ''}; // 波が荒いぶん、遠くでも鏡にはならない
+outgoingLight += diffuseColor.rgb * uAmbient * mix(uHaze, uTop, 0.55) * 0.7;
+outgoingLight = mix(outgoingLight, mirror * uAmbient, fresnel);
+outgoingLight += uSunColor * pow(toSun, mix(60.0, 260.0, calm)) * 0.55${shore ? ' * (1.0 - foam)' : ''};
+#include <opaque_fragment>`,
+      );
   };
   material.customProgramCacheKey = () => (shore ? 'shore' : 'sea');
   return material;
@@ -87,8 +112,15 @@ export class Water {
     shoreMaterial ??= waterMaterial({ shore: true });
   }
 
-  setColors(deep, shallow, horizon) {
-    haze.value.set(horizon);
+  setColors(t, sunDir) {
+    const deep = t.sea;
+    const shallow = t.shallow;
+    haze.value.set(t.horizon);
+    skyLight.uTop.value.set(t.skyTop);
+    skyLight.uGlow.value.set(t.glow);
+    skyLight.uSunDir.value.copy(sunDir);
+    skyLight.uSunColor.value.set(t.sun).multiplyScalar(t.sunIntensity);
+    skyLight.uAmbient.value = t.ambient;
     this.sea.material.color.set(deep);
     shoreMaterial.color.set(deep);
     shoreMaterial.userData.uniforms.uShallow.value.set(shallow);

@@ -10,6 +10,7 @@ import { WORLDS, getWorld, scaledStages, stageInfo, finishMinutes } from '../wor
 import { minutesText, islandName } from '../world/card.js';
 import { saveFile } from '../save.js';
 import * as dashboardSync from '../dashboard-sync.js';
+import { startWorldSync, syncInfo, syncNow } from '../world/sync.js';
 import { escapeHtml, fileStamp, createBanners, createConfirm } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -281,6 +282,7 @@ function closeSheet() {
 
 async function startIsland(worldId) {
   const created = progress.startIsland(worldId);
+  syncNow();
   await refresh();
   openIsland(created.id);
   banners.show('world', { kind: 'success', html: `<strong>「${escapeHtml(getWorld(created.world).name)}」の名所を始めました。</strong> 撮影すると育ちます。` });
@@ -367,6 +369,7 @@ function renderIslandSheet(island) {
     ${world.credit ? `<p class="wp-text wp-credit">${escapeHtml(world.credit)}</p>` : ''}`;
   el.sheetBody.querySelector('[data-action="activate"]')?.addEventListener('click', () => {
     progress.setActive(island.id);
+    syncNow();
     refresh();
   });
 }
@@ -600,6 +603,9 @@ function syncStatusText() {
     parts.push(`前回は${why}送れませんでした。`);
   }
   if (pending) parts.push(`まだ送っていない記録が ${pending} 件あります。`);
+  const { at, error, devices } = syncInfo();
+  if (at) parts.push(`名所の記録は ${new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} にそろえました（${devices}台）。`);
+  if (error) parts.push('いまは名所の記録をそろえられていません。つながったときに、自動でやり直します。');
   return parts.join('');
 }
 
@@ -636,11 +642,17 @@ el.syncSave.addEventListener('click', async (event) => {
   }
   dashboardSync.setConfig({ url, key });
   el.syncDialog.close();
-  const result = await dashboardSync.flush();
-  banners.show('sync', { kind: 'success', html: `<strong>ダッシュボードと連携しました。</strong>${result?.sent ? ` たまっていた ${result.sent} 件を送りました。` : ' これからの記録を送ります。'}` });
+  const [result, synced] = await Promise.all([dashboardSync.flush(), syncNow()]);
+  const sent = result?.sent ? ` たまっていた ${result.sent} 件を送りました。` : ' これからの記録を送ります。';
+  const shared = synced ? '名所の記録も、同じ連携キーを入れた端末どうしでそろえます。' : '名所の記録は、まだそろえられていません。あとで自動でやり直します。';
+  banners.show('sync', { kind: synced ? 'success' : 'warning', html: `<strong>ダッシュボードと連携しました。</strong>${sent}${shared}` });
 });
 
 dashboardSync.startAutoFlush();
+startWorldSync(() => {
+  progress.reload();
+  refresh();
+});
 
 el.restoreButton.addEventListener('click', () => {
   setMenu(false);
@@ -662,7 +674,7 @@ el.restoreFile.addEventListener('change', async () => {
   const summarize = (islands) => islands.map((i) => `${getWorld(i.world).name} ${minutesText(i.totalMs / 60000)}`).join('、') || 'なし';
   const ok = await confirm({
     heading: 'バックアップから復元しますか？',
-    body: `今の名所は、ファイルの内容に置き換わります。撮影中の場合は、撮影を終えてから復元してください。\n今：${summarize(progress.islands)}\nファイル：${summarize(data.islands)}`,
+    body: `今の名所は、ファイルの内容に置き換わります。撮影中の場合は、撮影を終えてから復元してください。\n今：${summarize(progress.islands)}\nファイル：${summarize(data.islands)}${dashboardSync.isEnabled() ? '\n連携している、ほかの端末の名所も同じ内容になります。' : ''}`,
     okLabel: '復元する',
     danger: true,
   });
@@ -805,6 +817,7 @@ el.focusDialog.addEventListener('close', async () => {
     const where = island && !isComplete(island) ? `「${islandName(progress.islands, island)}」に` : '貯金に';
     progress.previewMs = 0;
     progress.addMs(ms);
+    syncNow();
     // ダッシュボードにも送る（連携キーを入れているときだけ）
     const world = island ? getWorld(island.world) : null;
     dashboardSync.addSession({ start: focus.state.startedAt ?? Date.now() - ms, end: Date.now(), ms, note: world ? `集中タイマー · ${world.name}` : '集中タイマー', kind: 'f' });

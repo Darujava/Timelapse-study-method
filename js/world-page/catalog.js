@@ -1,6 +1,7 @@
 // ワールド図鑑：すべてのワールドを、解放する前から見られるようにする
 // ・一覧：完成した姿の画像、完成までの時間、状態（育てている・完成・解放済み・未解放）
 // ・詳しく：つまんで回せる3Dの見本、育ち具合のスライダー、段階の一覧、始める／鍵で解放する
+import { syncNow } from '../world/sync.js';
 import { WORLDS, scaledStages, stageInfo, finishMinutes, baseMinutes } from '../world/worlds.js';
 import { isComplete } from '../world/progress.js';
 import { minutesText } from '../world/card.js';
@@ -112,6 +113,7 @@ export class Catalog {
       const ok = await this.confirm({ heading: `「${w.name}」を解放しますか？`, body: `鍵を1つ使います（残り ${this.progress.keys}つ）。`, okLabel: '解放する' });
       if (!ok) return;
       this.progress.unlockWorld(id);
+      syncNow();
       this.banners.show('world', { kind: 'success', html: `<strong>「${escapeHtml(w.name)}」を解放しました。</strong>` });
       this.onChanged();
     });

@@ -41,10 +41,15 @@ export class WorldCard {
     // ワールドページで島を切り替えたら、こちらにも反映する
     window.addEventListener('storage', (event) => {
       if (event.key !== STORAGE_KEY) return;
-      this.progress.reload();
-      this.lastKey = null;
-      this.update(false, { keepTick: true });
+      this.reload();
     });
+  }
+
+  // ほかの画面や端末で変わった記録を読み直す
+  reload() {
+    this.progress.reload();
+    this.lastKey = null;
+    this.update(false, { keepTick: true });
   }
 
   setEnabled(enabled) {

@@ -1,5 +1,6 @@
 // 植物園の部品：花壇・花・噴水・アーチ・温室・ヤシ・サボテン・蝶・街灯
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { clumpGeometry, grass, landform, leafMat, roundOutline } from './nature.js';
 
 // 花壇の位置（x, z, 幅, 奥行き）
 export const BEDS = {
@@ -9,12 +10,13 @@ export const BEDS = {
 export const HOUSE = { x: 0, z: -3.5, w: 4.2, d: 2.4, h: 2.0 };
 
 export function ground() {
-  const g = group();
-  g.add(mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat('#8a6a4a', { flatShading: true }), 0, -0.6, 0));
-  const rock = mesh(jitter(new THREE.CylinderGeometry(5.4, 2.4, 2.6, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), 0, -2.5, 0);
-  g.add(rock, mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat('#86b860'), 0, 0.05, 0));
+  const outline = roundOutline(4);
+  const g = landform({ outline, seed: 4 });
+  // 小道・花壇・温室のところには草を生やさない
+  const beds = [...BEDS.front, ...BEDS.side, [HOUSE.x, HOUSE.z, HOUSE.w + 0.3, HOUSE.d + 0.3], [0, 0, 11, 1], [0, 2.9, 1, 5.7], [0, -1.7, 1, 1.3]];
+  g.add(grass(outline, { count: 2600, height: 0.1, avoid: (x, z) => Math.hypot(x, z) < 1.98 || beds.some(([bx, bz, w, d]) => Math.abs(x - bx) < w / 2 + 0.06 && Math.abs(z - bz) < d / 2 + 0.06) }));
   // 小道（十字と、噴水のまわりの輪）
-  const path = mat('#d9ccb0');
+  const path = mat('#c6b999', { surface: 'sand' });
   g.add(mesh(new THREE.BoxGeometry(11, 0.04, 0.9), path, 0, 0.11, 0));
   g.add(mesh(new THREE.BoxGeometry(0.9, 0.04, 5.6), path, 0, 0.11, 2.9));
   g.add(mesh(new THREE.BoxGeometry(0.9, 0.04, 1.2), path, 0, 0.11, -1.7));
@@ -149,8 +151,8 @@ export function roseArch() {
     leaves.push({ position: [x + (r() - 0.5) * 0.15, y, (r() - 0.5) * 0.2], scale: 0.09 + r() * 0.05 });
     if (i % 2) roses.push({ position: [x + (r() - 0.5) * 0.18, y + (r() - 0.5) * 0.1, (r() - 0.5) * 0.24], scale: 0.06, color: r() > 0.5 ? '#e0304a' : '#f07a9a' });
   }
-  g.add(instanced(new THREE.IcosahedronGeometry(1, 0), green, leaves));
-  g.add(instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff'), roses));
+  g.add(instanced(clumpGeometry('leaf', 26), leafMat('leaf'), leaves.map((l) => ({ ...l, scale: l.scale * 1.35, color: '#4f7f38' }))));
+  g.add(instanced(clumpGeometry('blossom', 24), leafMat('blossom'), roses.map((q) => ({ ...q, scale: 0.075 }))));
   return g;
 }
 

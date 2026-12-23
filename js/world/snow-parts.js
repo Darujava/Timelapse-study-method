@@ -1,19 +1,22 @@
 // 雪山とロッジの部品：雪原・針葉樹・雪だるま・ロッジ・煙・凍った湖・雪山・リフト・そり・オーロラ・雪
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced, islandBase, house } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced, house } from './kit.js';
+import { clumpGeometry, ground, landform, leafMat, peak, roundOutline } from './nature.js';
 
 const SNOW = '#f4f7fb';
+
+const OUTLINE = roundOutline(7);
 
 export function makeWindowMat() {
   return new THREE.MeshStandardMaterial({ color: '#3a4a5a', emissive: '#000000', roughness: 0.4 });
 }
 
 export function island() {
-  return islandBase({ top: '#8c8a84', soil: '#77706a', rock: '#5f5a56' });
+  return landform({ outline: OUTLINE, seed: 7, top: '#6f6a5c', top2: '#575246', surface: 'soil', soil: '#5a4c40', rock: '#6f6b68', moss: '#dfe6ee', y: 0.05 });
 }
 
 export function snow() {
   const g = group();
-  g.add(mesh(new THREE.CylinderGeometry(5.95, 5.95, 0.14, 48), mat(SNOW, { roughness: 0.95 }), 0, 0.12, 0));
+  g.add(ground(OUTLINE, { color: SNOW, color2: '#dde6f0', surface: 'snow', y: 0.2, seed: 8, hang: 0.24 }));
   const r = rng(2);
   const drifts = [];
   for (let i = 0; i < 16; i++) {
@@ -21,28 +24,43 @@ export function snow() {
     const d = 2 + r() * 3.6;
     drifts.push({ position: [Math.cos(a) * d, 0.18, Math.sin(a) * d], scale: [0.4 + r() * 0.6, 0.15 + r() * 0.12, 0.4 + r() * 0.6] });
   }
-  g.add(instanced(new THREE.SphereGeometry(1, 12, 8), mat(SNOW, { roughness: 0.95 }), drifts));
+  g.add(instanced(new THREE.SphereGeometry(1, 24, 14), mat(SNOW, { roughness: 0.95, surface: 'snow' }), drifts));
   return g;
 }
 
-// 雪をかぶった針葉樹（段になった葉の先が白い）
-function snowyPine(x, z, s, seed) {
-  const t = group(x, 0.2, z);
-  t.add(beam([0, 0, 0], [0, 0.5 * s, 0], 0.08 * s, mat('#5a4636')));
-  for (let k = 0; k < 3; k++) {
-    const y = (0.45 + k * 0.42) * s;
-    const radius = (0.75 - k * 0.2) * s;
-    t.add(mesh(new THREE.ConeGeometry(radius, 0.7 * s, 7), mat('#2f5a44', { flatShading: true }), 0, y, 0));
-    t.add(mesh(new THREE.ConeGeometry(radius * 0.72, 0.3 * s, 7), mat(SNOW, { flatShading: true }), 0, y + 0.22 * s, 0));
-  }
-  t.rotation.y = seed;
-  return t;
-}
-
+// 雪をかぶった針葉樹：枝を輪に並べて段にし、上を向いた枝先に雪をのせる
 export function pines() {
   const r = rng(5);
   const spots = [[-4.2, -1.4], [-3.6, -2.6], [-4.6, 0.2], [3.9, -2.4], [4.4, -1.0], [-1.4, -4.3], [2.6, -3.8], [-4.0, 2.2], [4.6, 1.6]];
-  return group(0, 0, 0, ...spots.map(([x, z], i) => snowyPine(x, z, 0.8 + r() * 0.6, i)));
+  const g = group();
+  const needles = [];
+  const snow = [];
+  const greens = ['#2f5140', '#38604a', '#28463a'];
+  spots.forEach(([x, z]) => {
+    const s = 0.8 + r() * 0.6;
+    const height = 1.75 * s;
+    g.add(beam([x, 0.1, z], [x, 0.2 + height * 0.92, z], 0.07 * s, mat('#4e3f33', { surface: 'bark' }), 0.015, 8));
+    const tiers = 9;
+    for (let k = 0; k < tiers; k++) {
+      const t = k / (tiers - 1);
+      const y = 0.2 + height * (0.17 + t * 0.83);
+      const reach = 0.72 * s * (1 - t) ** 0.85 + 0.05;
+      const arms = Math.max(1, Math.round(9 * (1 - t) + 2));
+      for (let i = 0; i < arms; i++) {
+        const a = (i / arms) * Math.PI * 2 + k * 0.7 + r() * 0.3;
+        for (const f of k === tiers - 1 ? [0] : [0.4, 0.85]) {
+          const d = reach * f * (0.9 + r() * 0.2);
+          const size = (0.15 + (1 - t) * 0.12) * s;
+          const position = [x + Math.cos(a) * d, y - f * reach * 0.32, z + Math.sin(a) * d];
+          needles.push({ position, rotation: [(r() - 0.5) * 0.4, r() * 6, (r() - 0.5) * 0.4], scale: [size, size * 0.72, size], color: greens[Math.floor(r() * 3)] });
+          if (r() < 0.75) snow.push({ position: [position[0], position[1] + size * 0.42, position[2]], rotation: [(r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5], scale: [size * 0.72, size * 0.26, size * 0.72] });
+        }
+      }
+    }
+  });
+  g.add(instanced(clumpGeometry('needle', 60), leafMat('needle'), needles));
+  g.add(instanced(new THREE.IcosahedronGeometry(1, 1), mat(SNOW, { roughness: 0.95, surface: 'snow' }), snow));
+  return g;
 }
 
 export function path() {
@@ -78,7 +96,7 @@ export function lodge(windowMat) {
   g.rotation.y = 0.25;
   const w = 2.4;
   const d = 1.8;
-  const log = mat('#8a5a36', { flatShading: true });
+  const log = mat('#75502f', { surface: 'wood' });
   for (let i = 0; i < 7; i++) {
     const y = 0.12 + i * 0.17;
     for (const z of [-d / 2, d / 2]) {
@@ -99,12 +117,12 @@ export function lodge(windowMat) {
   roofGeo.rotateY(Math.PI / 2);
   g.add(mesh(roofGeo, mat('#4a3a32', { flatShading: true }), 0, 1.25, 0));
   const snowGeo = roofGeo.clone();
-  const snowRoof = mesh(snowGeo, mat(SNOW, { flatShading: true }), 0, 1.33, 0);
+  const snowRoof = mesh(snowGeo, mat(SNOW, { flatShading: true, surface: 'snow' }), 0, 1.33, 0);
   snowRoof.scale.set(0.98, 0.9, 0.96);
   g.add(snowRoof);
   for (const x of [-0.6, 0.6]) g.add(mesh(new THREE.BoxGeometry(0.35, 0.35, 0.03), windowMat, x, 0.7, d / 2 + 0.06));
   g.add(mesh(new THREE.BoxGeometry(0.4, 0.75, 0.03), mat('#4a3020'), 0, 0.5, d / 2 + 0.06));
-  const chimney = mesh(new THREE.BoxGeometry(0.3, 0.9, 0.3), mat('#7a7068', { flatShading: true }), 0.7, 1.8, -0.3);
+  const chimney = mesh(new THREE.BoxGeometry(0.3, 0.9, 0.3), mat('#7a7068', { surface: 'stone' }), 0.7, 1.8, -0.3);
   g.add(chimney);
   g.userData = { chimneyTop: new THREE.Vector3(0.7, 2.3, -0.3) };
   return g;
@@ -148,11 +166,10 @@ export function lake() {
 // 後ろにそびえる雪山（島の縁から立ち上がる）
 export function mountain() {
   const g = group(-1.8, 0, -4.2);
-  const rock = mesh(jitter(new THREE.ConeGeometry(3.2, 5.2, 9, 3), 0.5, 21), mat('#7d7a78', { flatShading: true }), 0, 2.4, 0);
-  const cap = mesh(jitter(new THREE.ConeGeometry(1.75, 2.4, 9, 2), 0.25, 22), mat(SNOW, { flatShading: true }), 0, 4.0, 0);
-  const side = mesh(jitter(new THREE.ConeGeometry(2.0, 3.2, 8, 2), 0.35, 23), mat('#858280', { flatShading: true }), 2.6, 1.4, 0.6);
-  const sideCap = mesh(jitter(new THREE.ConeGeometry(1.0, 1.3, 8, 1), 0.15, 24), mat(SNOW, { flatShading: true }), 2.6, 2.4, 0.6);
-  g.add(rock, cap, side, sideCap);
+  const main = peak({ radius: 3.5, height: 5.3, seed: 21 });
+  const side = peak({ radius: 2.3, height: 3.1, seed: 23, snowFrom: 0.5 });
+  side.position.set(2.6, 0, 0.6);
+  g.add(main, side);
   return g;
 }
 
@@ -211,7 +228,7 @@ export function aurora() {
   const colors = ['#5cf2a8', '#7ab8ff', '#c08aff'];
   const ribbons = colors.map((color, i) => {
     const geo = new THREE.PlaneGeometry(14, 2.4, 40, 1);
-    const m = mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, i * 0.7, -i * 0.8);
+    const m = mesh(geo, new THREE.MeshBasicMaterial({ toneMapped: false, color, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, i * 0.7, -i * 0.8);
     m.castShadow = false;
     m.userData = { base: Float32Array.from(geo.attributes.position.array), phase: i * 1.7 };
     g.add(m);

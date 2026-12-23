@@ -3,6 +3,8 @@
 import { THREE, group } from '../world/kit.js';
 import { buildWorld } from './loaders.js';
 import { getWorld } from '../world/worlds.js';
+import { TIMES } from './environment.js';
+import { Sky } from './sky.js';
 
 export class WorldPreview {
   constructor() {
@@ -12,14 +14,24 @@ export class WorldPreview {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#cfe2ef');
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = TIMES.day.exposure;
+    const sky = new Sky(this.scene);
+    sky.set('day', TIMES.day);
+    this.scene.environment = sky.light(this.renderer);
+    this.scene.environmentIntensity = TIMES.day.ambient;
+    // 見本の後ろは、霞んだ空の色だけにする
+    this.scene.remove(sky.dome);
+    this.scene.background = new THREE.Color('#b9d3e4');
     this.camera = new THREE.PerspectiveCamera(35, 16 / 10, 0.5, 200);
-    const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+    const sun = new THREE.DirectionalLight(TIMES.day.sun, TIMES.day.sunIntensity);
     sun.position.set(8, 14, 6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#5a6b5a', 1.4), sun);
+    this.scene.add(sun);
     this.cache = new Map(); // 図鑑の画像
     this.queue = Promise.resolve();
     this.current = null; // { holder, world, minutes }

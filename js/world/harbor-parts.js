@@ -1,6 +1,7 @@
 // 港町の部品：入り江・石畳・岸壁・家並み・舟・市場・灯台・時計塔・カモメ・客船
 // 島の南側（+z）が海に面した港。舟は島の外の海（y ≒ -1.2）に浮かべる
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced, islandBase, house } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced, house } from './kit.js';
+import { grass, landform, rockGeometry, roundOutline } from './nature.js';
 
 export const SEA_Y = -1.15;
 // 夜に明かりをともす窓（完成でともす）。島ごとに別の材質にする
@@ -12,10 +13,22 @@ const WALLS = ['#f2e6cf', '#e9c9a3', '#cfe0e8', '#f4d6d0', '#e8e0b8', '#d9e8cf']
 const ROOFS = ['#b8503a', '#c9693a', '#3f6a8a', '#8a4a3a', '#5a7a5a'];
 
 export function island() {
-  const g = islandBase({ top: '#9cbf6a' });
-  // 砂浜（海側）
-  const beach = mesh(new THREE.CylinderGeometry(5.95, 5.95, 0.11, 48, 1, false, Math.PI * 0.15, Math.PI * 0.7), mat('#e8d6a8'), 0, 0.06, 0);
-  g.add(beach);
+  const outline = roundOutline(6);
+  const sand = new THREE.Color('#cdb98c');
+  // 南東の砂浜（草地との境目はなだらかに混ざる）
+  const beach = (x, z) => {
+    const a = (Math.atan2(x, z) + Math.PI * 2) % (Math.PI * 2);
+    const edge = Math.min(a - Math.PI * 0.15, Math.PI * 0.85 - a);
+    return Math.max(0, Math.min(1, edge * 2.2 + 0.1)) * Math.max(0, Math.min(1, (Math.hypot(x, z) - 2.6) / 0.9));
+  };
+  const g = landform({
+    outline,
+    seed: 6,
+    tint: (c, x, z) => c.lerp(sand, beach(x, z)),
+    // 岸壁・桟橋・舟の前には岩を置かない
+    avoidRocks: (x, z) => z > 4.2 && x < 3.4,
+  });
+  g.add(grass(outline, { count: 2400, height: 0.11, avoid: (x, z) => beach(x, z) > 0.25 || z > 4.6 || Math.abs(x - 0.1) < 0.5 }));
   return g;
 }
 
@@ -40,13 +53,13 @@ export function road() {
 // 岸壁と、海へのびる桟橋
 export function quay() {
   const g = group();
-  const stone = mat('#9a948a', { flatShading: true });
+  const stone = mat('#8b857b', { surface: 'stone' });
   g.add(mesh(new THREE.BoxGeometry(6.4, 1.4, 0.7), stone, 0, -0.55, 5.4));
   const planks = [];
   for (let i = 0; i < 16; i++) planks.push({ position: [1.6, 0.02, 5.9 + i * 0.22] });
-  g.add(instanced(new THREE.BoxGeometry(1.1, 0.06, 0.2), mat('#8a6a48'), planks));
+  g.add(instanced(new THREE.BoxGeometry(1.1, 0.06, 0.2), mat('#7a5f43', { surface: 'wood' }), planks));
   for (let i = 0; i < 5; i++) {
-    for (const x of [1.1, 2.1]) g.add(beam([x, SEA_Y - 0.4, 5.9 + i * 0.85], [x, 0.05, 5.9 + i * 0.85], 0.06, mat('#5c4632')));
+    for (const x of [1.1, 2.1]) g.add(beam([x, SEA_Y - 0.4, 5.9 + i * 0.85], [x, 0.05, 5.9 + i * 0.85], 0.06, mat('#4f3c2b', { surface: 'bark' })));
   }
   // 係留柱とロープの束
   for (const x of [-2.2, -0.6, 2.6]) g.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.25, 8), mat('#3a3a3a'), x, 0.25, 5.3));
@@ -117,7 +130,10 @@ export function market() {
 
 export function lighthouse() {
   const g = group(4.6, 0, 3.4);
-  g.add(mesh(jitter(new THREE.DodecahedronGeometry(1.1, 1), 0.3, 9), mat('#8a847c', { flatShading: true }), 0, -0.2, 0));
+  // 灯台の立つ岩場（上は平ら）
+  const base = mesh(rockGeometry(9, 7), mat('#776f64', { surface: 'rock' }), 0, -0.35, 0);
+  base.scale.set(1.25, 0.95, 1.2);
+  g.add(base);
   const h = 2.8;
   for (let i = 0; i < 5; i++) {
     const t0 = i / 5;
@@ -129,7 +145,7 @@ export function lighthouse() {
   const lamp = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.35, 12), new THREE.MeshStandardMaterial({ color: '#fff2c0', emissive: '#000000', transparent: true, opacity: 0.9 }), 0, top + 0.24, 0);
   g.add(lamp, mesh(new THREE.ConeGeometry(0.32, 0.35, 12), mat('#c8413a'), 0, top + 0.58, 0));
   // 回る光（完成でともす）
-  const beamMat = new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beamMat = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#fff3c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beamCone = mesh(new THREE.ConeGeometry(0.9, 6, 12, 1, true), beamMat, 0, 0, 3);
   beamCone.rotation.x = -Math.PI / 2;
   beamCone.castShadow = false;

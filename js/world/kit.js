@@ -1,14 +1,20 @@
 // ワールド作りの共通部品：材質、メッシュ、乱数、形の揺らぎ、段階ごとに育つ仕組み
 import * as THREE from '../../vendor/three.js';
+import { applySurface } from './surface.js';
+import { landform, roundOutline } from './nature.js';
 
 export { THREE };
 
 const materials = new Map();
-// 同じ色・設定の材質は使い回す
-export function mat(color, extra = {}) {
-  const key = `${color}:${JSON.stringify(extra)}`;
+// 同じ色・設定の材質は使い回す。surface：質感の種類（surface.js）。
+// 指定がなければ、光るもの・透けるもの・金属のほかは、うっすら色むらのある 'plain' にする
+export function mat(color, { surface, ...extra } = {}) {
+  const key = `${color}:${surface ?? ''}:${JSON.stringify(extra)}`;
   if (!materials.has(key)) {
-    materials.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra }));
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+    const smoothOnly = extra.transparent || extra.emissive || extra.metalness || extra.roughness < 0.3;
+    if (surface || !smoothOnly) applySurface(m, surface ?? 'plain');
+    materials.set(key, m);
   }
   return materials.get(key);
 }
@@ -110,7 +116,7 @@ export function mergeStatic(root, skip = []) {
     collect(obj);
   };
   const collect = (obj) => {
-    if (obj === root || !obj.isMesh || obj.isInstancedMesh || !obj.visible) return;
+    if (obj === root || !obj.isMesh || obj.isInstancedMesh || !obj.visible || obj.userData.noMerge) return;
     const geometry = (obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()).applyMatrix4(toRoot.clone().multiply(obj.matrixWorld));
     for (const name of Object.keys(geometry.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geometry.deleteAttribute(name);
     if (!geometry.attributes.uv) return;
@@ -187,16 +193,9 @@ export class StagedWorld {
   tick(minutes, time, moving) {}
 }
 
-// 島の土台（土・岩・上の面）。top：上の面の色
-export function islandBase({ top = '#86b860', soil = '#8a6a4a', rock = '#6f6259' } = {}) {
-  return group(
-    0,
-    0,
-    0,
-    mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat(soil, { flatShading: true }), 0, -0.6, 0),
-    mesh(jitter(new THREE.CylinderGeometry(5.4, 2.6, 2.6, 18, 3), 0.45, 2), mat(rock, { flatShading: true }), 0, -2.5, 0),
-    mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat(top), 0, 0.05, 0),
-  );
+// 丸い島の土台（崖・波打ち際の岩・地面）。top：地面の色
+export function islandBase({ seed = 1, ...options } = {}) {
+  return landform({ outline: roundOutline(seed), seed, ...options });
 }
 
 // 三角屋根の家（窓の材質 windowMat を渡すと、夜に明かりをともせる）

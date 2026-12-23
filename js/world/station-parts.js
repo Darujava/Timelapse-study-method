@@ -1,6 +1,7 @@
 // 駅前の島の部品：島・道路・広場・路面電車の線路・建物（窓の模様つき）・並木・銅像・乗り物・人
 // 建物の形は station-data.js（PLATEAU の LOD2 を加工）から作る
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { cliff, polygonOutline, shoreRocks } from './nature.js';
 import { STATION } from './station-data.js';
 
 export const S = 0.04; // 1メートルあたりの長さ
@@ -106,12 +107,9 @@ function pad(poly, color, y, h = 0.02) {
 
 // ===== 島 =====
 export function site() {
-  const g = group();
-  g.add(mesh(footprint(ISLAND, 1.2, -1.2), mat('#8a6a4a', { flatShading: true })));
-  const rock = mesh(jitter(new THREE.CylinderGeometry(5.4, 2.4, 2.8, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), ((BOUNDS.x0 + BOUNDS.x1) / 2) * S, -2.6, ((BOUNDS.z0 + BOUNDS.z1) / 2) * S);
-  rock.scale.set(1.1, 1, 0.9);
-  g.add(rock);
-  g.add(mesh(footprint(ISLAND, 0.06, 0), mat('#c9c5bd')));
+  const outline = polygonOutline(ISLAND.map(([x, z]) => [x * S, z * S]));
+  const g = group(0, 0, 0, cliff(outline, { seed: 2 }), shoreRocks(outline, { seed: 2 }));
+  g.add(mesh(footprint(ISLAND, 0.06, 0), mat('#c9c5bd', { surface: 'stone' })));
   return g;
 }
 
@@ -216,6 +214,7 @@ function wallMat(color, glass = false) {
   const key = `${color}:${glass}`;
   if (wallMats.has(key)) return wallMats.get(key);
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide });
+  m.color.multiplyScalar(glass ? 1 : 0.72); // 日なたで白く飛ばないように
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uLit = WINDOW.lit;
     shader.uniforms.uBay = { value: 3.2 * S };

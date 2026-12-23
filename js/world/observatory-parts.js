@@ -1,16 +1,22 @@
 // 星空の天文台の部品：丘・石段・望遠鏡・ベンチ・建物・ドーム・大望遠鏡・電波望遠鏡・プラネタリウム・惑星の模型・流れ星・星座
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced, islandBase } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { grass, knoll, landform, roundOutline } from './nature.js';
 
 export const HILL_TOP = 1.4;
 
 export function island() {
-  return islandBase({ top: '#6f9a5a' });
+  const outline = roundOutline(8);
+  const g = landform({ outline, seed: 8 });
+  // 丘の裾より外の平らな所に草を生やす
+  g.add(grass(outline, { count: 1800, avoid: (x, z) => Math.hypot(x + 0.6, z + 0.8) < 4.5 }));
+  return g;
 }
 
 export function hill() {
   const g = group();
-  const geo = jitter(new THREE.CylinderGeometry(2.6, 4.6, HILL_TOP, 24, 2), 0.12, 3);
-  g.add(mesh(geo, mat('#7aa864', { flatShading: true }), -0.6, HILL_TOP / 2 + 0.05, -0.8));
+  const mound = knoll({ top: 2.5, bottom: 4.6, height: HILL_TOP });
+  mound.position.set(-0.6, 0.05, -0.8);
+  g.add(mound);
   const r = rng(4);
   const flowers = [];
   for (let i = 0; i < 40; i++) {
@@ -29,7 +35,7 @@ export function path() {
     const t = i / 9;
     steps.push({ position: [2.4 - t * 2.2, 0.12 + t * HILL_TOP, 3.6 - t * 2.4], rotation: [0, -0.7, 0], scale: [0.9, 0.12, 0.32] });
   }
-  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat('#b8b0a4', { flatShading: true }), steps));
+  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat('#9b9488', { surface: 'stone' }), steps));
   return g;
 }
 
@@ -171,7 +177,7 @@ export function orrery() {
 // 流れ星：光の筋が空を横切る
 export function meteors() {
   const g = group();
-  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const m = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   for (let i = 0; i < 4; i++) {
     const streak = mesh(new THREE.CylinderGeometry(0.02, 0.0, 1.6, 6), m.clone());
     streak.castShadow = false;
@@ -190,7 +196,7 @@ export function constellations() {
     [[1.4, 0.2, -1.2], [2.2, 0.8, -1.4], [3.2, 0.4, -1.6], [2.6, -0.3, -1.0], [1.4, 0.2, -1.2]],
   ];
   const starMat = mat('#fffbe0', { emissive: '#fff4b0', emissiveIntensity: 1.5 });
-  const lineMat = new THREE.MeshBasicMaterial({ color: '#bcd4ff', transparent: true, opacity: 0.45 });
+  const lineMat = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#bcd4ff', transparent: true, opacity: 0.45 });
   for (const s of shapes) {
     s.forEach((p, i) => {
       g.add(mesh(new THREE.OctahedronGeometry(0.09, 0), starMat, ...p));

@@ -1,5 +1,6 @@
 // 日本庭園の部品（地面・池・石・垣・橋・鯉）
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { grass, ground, landform, rockGeometry, roundOutline } from './nature.js';
 
 export const POND = { x: -1.3, z: 0.8, r: 2.1 };
 
@@ -15,50 +16,74 @@ function pondOutline(scale = 1) {
   return pts;
 }
 
+const OUTLINE = roundOutline(3);
+
+// 更地：土のままの島
 export function island() {
-  const soil = mesh(jitter(new THREE.CylinderGeometry(6, 5.4, 1.2, 28, 2), 0.18, 1), mat('#8a6a4a', { flatShading: true }), 0, -0.6, 0);
-  const rock = mesh(jitter(new THREE.CylinderGeometry(5.4, 2.6, 2.6, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), 0, -2.5, 0);
-  const tip = mesh(jitter(new THREE.ConeGeometry(2.6, 1.6, 12), 0.3, 3), mat('#625650', { flatShading: true }), 0, -4.6, 0);
-  tip.rotation.x = Math.PI;
-  return group(0, 0, 0, soil, rock, tip);
+  return landform({ outline: OUTLINE, seed: 3, top: '#7d6444', top2: '#5d4a33', surface: 'soil', y: 0.05 });
+}
+
+// 砂利・石・建物の置かれる場所（草を生やさない）
+const PATH = [[2.2, 5.1], [1.7, 4.4], [1.1, 3.8], [0.8, 3.1], [0.9, 2.4], [1.4, 1.8]];
+function occupied(x, z) {
+  if (Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.12) return true;
+  if (Math.abs(x - 3.4) < 1.45 && Math.abs(z + 0.1) < 1.15) return true;
+  return PATH.some(([px, pz]) => Math.hypot(x - px, z - pz) < 0.4);
 }
 
 export function moss() {
   const g = group();
-  g.add(mesh(new THREE.CylinderGeometry(5.92, 5.92, 0.1, 48), mat('#7fae5a'), 0, 0.05, 0));
+  const damp = new THREE.Color('#41572c');
+  const sandy = new THREE.Color('#8a7a55');
+  g.add(
+    ground(OUTLINE, {
+      color: '#66793c',
+      color2: '#4d6032',
+      seed: 3,
+      // 池のまわりは湿った苔、飛び石のまわりは踏まれて土が見える
+      tint: (c, x, z) => {
+        const d = Math.hypot(x - POND.x, z - POND.z) - POND.r;
+        c.lerp(damp, Math.max(0, 1 - Math.max(0, d) / 0.9) * 0.7);
+        const p = Math.min(...PATH.map(([px, pz]) => Math.hypot(x - px, z - pz)));
+        c.lerp(sandy, Math.max(0, 1 - p / 0.75) * 0.55);
+      },
+    }),
+  );
   // 苔の盛り上がり
   const r = rng(5);
   const mounds = [];
   for (let i = 0; i < 18; i++) {
     const a = r() * Math.PI * 2;
     const d = 3.6 + r() * 1.9;
-    mounds.push({ position: [Math.cos(a) * d, 0.06, Math.sin(a) * d], scale: [0.25 + r() * 0.35, 0.12 + r() * 0.1, 0.25 + r() * 0.35], color: r() > 0.5 ? '#4f7f35' : '#5d8c3d' });
+    if (occupied(Math.cos(a) * d, Math.sin(a) * d)) continue;
+    mounds.push({ position: [Math.cos(a) * d, 0.04, Math.sin(a) * d], rotation: [0, r() * 6, 0], scale: [0.25 + r() * 0.35, 0.1 + r() * 0.08, 0.25 + r() * 0.35], color: r() > 0.5 ? '#4c6b2c' : '#587834' });
   }
-  g.add(instanced(new THREE.SphereGeometry(1, 12, 8), mat('#ffffff'), mounds));
-  // 草むら
-  const tufts = [];
-  for (let i = 0; i < 70; i++) {
-    const a = r() * Math.PI * 2;
-    const d = 1 + r() * 4.8;
-    tufts.push({ position: [Math.cos(a) * d, 0.18, Math.sin(a) * d], rotation: [0, r() * 3, (r() - 0.5) * 0.4], scale: 0.6 + r() * 0.7 });
-  }
-  g.add(instanced(new THREE.ConeGeometry(0.06, 0.3, 4), mat('#5d8d3d'), tufts));
+  g.add(instanced(rockGeometry(8, 4), mat('#ffffff', { surface: 'grass', roughness: 1 }), mounds));
+  g.add(grass(OUTLINE, { count: 3400, avoid: occupied }));
   return g;
+}
+
+// 岩をひとつ置く
+function boulder(seed, material, at, scale) {
+  const m = mesh(rockGeometry(seed, 6), material, ...at);
+  m.scale.set(...scale);
+  m.rotation.y = seed * 1.7;
+  return m;
 }
 
 export function steppingStones() {
   const g = group();
-  const path = [[2.2, 5.1], [1.7, 4.4], [1.1, 3.8], [0.8, 3.1], [0.9, 2.4], [1.4, 1.8]];
-  path.forEach(([x, z], i) => {
-    const s = mesh(jitter(new THREE.CylinderGeometry(0.34, 0.38, 0.16, 9), 0.08, 10 + i), mat('#bdb6ab', { flatShading: true }), x, 0.14, z);
+  PATH.forEach(([x, z], i) => {
+    const s = mesh(rockGeometry(10 + (i % 3), 4), mat('#8a847a', { surface: 'stone' }), x, 0.09, z);
+    s.scale.set(0.36, 0.1, 0.32);
     s.rotation.y = i * 1.3;
     g.add(s);
   });
   // 景石（三尊石）
-  const rock = mat('#8f8a84', { flatShading: true });
-  g.add(mesh(jitter(new THREE.DodecahedronGeometry(0.7, 1), 0.22, 30), rock, -4.4, 0.45, -1.9));
-  g.add(mesh(jitter(new THREE.DodecahedronGeometry(0.45, 1), 0.16, 31), rock, -3.7, 0.3, -2.5));
-  g.add(mesh(jitter(new THREE.DodecahedronGeometry(0.4, 1), 0.14, 32), rock, -4.9, 0.25, -1.1));
+  const rock = mat('#7f7a72', { surface: 'rock' });
+  g.add(boulder(1, rock, [-4.4, 0.45, -1.9], [0.72, 0.8, 0.66]));
+  g.add(boulder(2, rock, [-3.7, 0.3, -2.5], [0.5, 0.44, 0.46]));
+  g.add(boulder(4, rock, [-4.9, 0.25, -1.1], [0.42, 0.4, 0.46]));
   return g;
 }
 
@@ -67,9 +92,9 @@ export function karesansui() {
   const g = group(3.4, 0, -0.1);
   const w = 2.3;
   const d = 1.7;
-  g.add(mesh(new THREE.BoxGeometry(w, 0.08, d), mat('#e9e4d8'), 0, 0.1, 0));
+  g.add(mesh(new THREE.BoxGeometry(w, 0.08, d), mat('#d9d3c4', { surface: 'sand' }), 0, 0.1, 0));
   // 縁石
-  const edge = mat('#8b857c');
+  const edge = mat('#7d776d', { surface: 'stone' });
   for (const [x, z, sx, sz] of [[0, d / 2, w + 0.12, 0.1], [0, -d / 2, w + 0.12, 0.1], [w / 2, 0, 0.1, d], [-w / 2, 0, 0.1, d]]) {
     g.add(mesh(new THREE.BoxGeometry(sx, 0.14, sz), edge, x, 0.12, z));
   }
@@ -81,7 +106,7 @@ export function karesansui() {
   g.add(instanced(new THREE.BoxGeometry(1, 0.02, 0.03), mat('#cfc8b8'), lines));
   // 石と、そのまわりの丸い筋
   for (const [x, z, s, seed] of [[-0.5, 0.1, 0.32, 33], [0.55, -0.25, 0.22, 34]]) {
-    g.add(mesh(jitter(new THREE.DodecahedronGeometry(s, 1), s * 0.3, seed), mat('#77726b', { flatShading: true }), x, 0.2, z));
+    g.add(boulder(seed, mat('#6d6860', { surface: 'rock' }), [x, 0.2, z], [s, s * 0.85, s * 0.9]));
     const ring = mesh(new THREE.TorusGeometry(s + 0.14, 0.015, 4, 24), mat('#cfc8b8'), x, 0.15, z);
     ring.rotation.x = Math.PI / 2;
     g.add(ring);
@@ -95,7 +120,7 @@ export function pond() {
   // 水面
   const water = mesh(
     new THREE.ShapeGeometry(new THREE.Shape(outline)),
-    new THREE.MeshStandardMaterial({ color: '#3f86b0', roughness: 0.1, metalness: 0.15, transparent: true, opacity: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: '#1f4a45', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.78 }),
     0,
     0.14,
     0,
@@ -103,7 +128,7 @@ export function pond() {
   water.rotation.x = -Math.PI / 2;
   water.castShadow = false;
   // 池の底
-  const bed = mesh(new THREE.ShapeGeometry(new THREE.Shape(pondOutline(0.95))), mat('#2d5268'), 0, 0.11, 0);
+  const bed = mesh(new THREE.ShapeGeometry(new THREE.Shape(pondOutline(0.95))), mat('#2a3a2c'), 0, 0.11, 0);
   bed.rotation.x = -Math.PI / 2;
   g.add(bed, water);
   // 岸の石
@@ -112,9 +137,9 @@ export function pond() {
     position: [p.x * 1.05, 0.14, -p.y * 1.05],
     rotation: [r(), r() * 3, r()],
     scale: [0.2 + r() * 0.14, 0.12 + r() * 0.08, 0.2 + r() * 0.14],
-    color: i % 3 ? '#9d968c' : '#86807a',
+    color: i % 3 ? '#8b857b' : '#6f6a62',
   }));
-  g.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat('#ffffff', { flatShading: true }), rocks));
+  g.add(instanced(rockGeometry(7, 3), mat('#ffffff', { surface: 'rock' }), rocks));
   // 蓮の葉と花
   const pads = [];
   const flowers = [];
@@ -127,7 +152,7 @@ export function pond() {
     if (i % 3 === 0) flowers.push({ position: [x + 0.05, 0.22, z], scale: 0.09 });
   }
   g.add(instanced(new THREE.CylinderGeometry(1, 1, 0.015, 12, 1, false, 0, Math.PI * 1.8), mat('#5c9a48'), pads));
-  g.add(instanced(new THREE.IcosahedronGeometry(1, 0), mat('#f4b6cc', { flatShading: true }), flowers));
+  g.add(instanced(new THREE.IcosahedronGeometry(1, 0), mat('#f4b6cc'), flowers));
   g.userData = { water };
   return g;
 }
@@ -155,11 +180,11 @@ export function fence() {
     for (const y of [0.3, 0.62]) {
       const p0 = [Math.cos(a0) * R, y, Math.sin(a0) * R];
       const p1 = [Math.cos(a1) * R, y, Math.sin(a1) * R];
-      rails.push(beam(p0, p1, 0.025, mat('#7a5c3c')));
+      rails.push(beam(p0, p1, 0.025, mat('#6b5236', { surface: 'wood' })));
     }
   }
-  g.add(instanced(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), mat('#6b5034'), posts));
-  g.add(instanced(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), mat('#c9b27a'), slats));
+  g.add(instanced(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), mat('#5c4630', { surface: 'bark' }), posts));
+  g.add(instanced(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), mat('#a8935f', { surface: 'wood' }), slats));
   g.add(...rails);
   return g;
 }
@@ -188,7 +213,7 @@ export function koi() {
 export function bridge() {
   const g = group(POND.x, 0.12, POND.z);
   g.rotation.y = -0.45;
-  const red = mat('#c63b32');
+  const red = mat('#a8322a', { surface: 'wood', roughness: 0.6 });
   const span = POND.r * 2 + 0.5;
   const rise = 0.75;
   const arc = (t) => [(t - 0.5) * span, Math.sin(t * Math.PI) * rise];
@@ -200,7 +225,7 @@ export function bridge() {
     const [x, y] = arc(t);
     planks.push({ position: [x, y + 0.08, 0], rotation: [0, 0, Math.atan(((rise * Math.PI) / span) * Math.cos(t * Math.PI))], scale: [span / n + 0.02, 1, 1] });
   }
-  g.add(instanced(new THREE.BoxGeometry(1, 0.07, 0.72), mat('#8a5a3a'), planks));
+  g.add(instanced(new THREE.BoxGeometry(1, 0.07, 0.72), mat('#7a5438', { surface: 'wood' }), planks));
   // 欄干と擬宝珠
   for (const side of [-0.38, 0.38]) {
     const curve = new THREE.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => {

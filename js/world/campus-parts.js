@@ -1,6 +1,7 @@
 // 学び舎の部品：敷地の形の島、階ごとに窓の帯がある校舎、グラウンド、桜並木、部活の道具、時計
 // 建物の輪郭と高さは campus-data.js（PLATEAU を加工）から作る
-import { THREE, mat, mesh, group, rng, jitter, beam, instanced } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
+import { cliff, clumpGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
 import { CAMPUS } from './campus-data.js';
 
 export const S = 0.045; // 1メートルあたりの長さ
@@ -58,12 +59,9 @@ function alongEdge(step, inset) {
 
 // 敷地の形の島
 export function site() {
-  const g = group();
-  g.add(mesh(footprint(CAMPUS.site, 1.2, -1.2), mat('#8a6a4a', { flatShading: true })));
-  const rock = mesh(jitter(new THREE.CylinderGeometry(5.2, 2.4, 2.6, 18, 3), 0.45, 2), mat('#6f6259', { flatShading: true }), 0, -2.5, 0);
-  rock.scale.set(1.15, 1, 0.8);
-  g.add(rock);
-  g.add(mesh(footprint(CAMPUS.site, 0.06, 0), mat('#cbb994')));
+  const outline = polygonOutline(CAMPUS.site.map(([x, z]) => [x * S, z * S]));
+  const g = group(0, 0, 0, cliff(outline, { seed: 2 }), shoreRocks(outline, { seed: 2 }));
+  g.add(mesh(footprint(CAMPUS.site, 0.06, 0), mat('#cbb994', { surface: 'sand' })));
   return g;
 }
 
@@ -270,7 +268,7 @@ export function sakura() {
       crowns.push({ position: [x * S + (r() - 0.5) * 0.3, 0.68 + r() * 0.15, z * S + (r() - 0.5) * 0.3], scale: 0.2 + r() * 0.08, color: ['#f6c2d0', '#f0aec2', '#fbd5df'][k] });
     }
   });
-  return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), mat('#6b4a36'), trunks), instanced(new THREE.IcosahedronGeometry(1, 1), mat('#ffffff'), crowns));
+  return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), mat('#6b4a36'), trunks), instanced(clumpGeometry('blossom', 60), leafMat('blossom'), crowns));
 }
 
 // サッカーゴールとバックネット

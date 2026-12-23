@@ -1,11 +1,15 @@
 // ワールドページの環境：海・空・雲・星と、時間帯（朝・昼・夕・夜）
 import { THREE, rng, ambience } from '../world/kit.js';
+import { clock } from '../world/surface.js';
+import { Sky, cumulus, cloudUniforms } from './sky.js';
+import { Water } from './water.js';
 
+// 色は「明るさの合成をする前」の値。sunIntensity：太陽（月）、ambient：空からの光
 export const TIMES = {
-  morning: { label: '朝', sky: '#f2d9c4', fog: '#f2d9c4', sea: '#5aa6c4', hemi: 1.15, sun: '#ffd9b0', sunIntensity: 1.9, sunPos: [30, 18, 20], stars: 0 },
-  day: { label: '昼', sky: '#cfe4f2', fog: '#cfe4f2', sea: '#3f93bf', hemi: 1.4, sun: '#ffffff', sunIntensity: 2.3, sunPos: [10, 40, 15], stars: 0 },
-  evening: { label: '夕', sky: '#e7a585', fog: '#e7a585', sea: '#4c7fa0', hemi: 0.9, sun: '#ffb27a', sunIntensity: 1.8, sunPos: [-30, 14, 10], stars: 0.2 },
-  night: { label: '夜', sky: '#101b2c', fog: '#101b2c', sea: '#1d3a55', hemi: 0.55, sun: '#a9c4ff', sunIntensity: 0.8, sunPos: [-10, 30, -20], stars: 1 },
+  morning: { label: '朝', skyTop: '#5f93c4', horizon: '#f0d3b8', glow: '#ffc27a', cloud: '#fff0e2', cover: 0.5, sea: '#14566b', shallow: '#4fa39c', sun: '#ffd3a0', sunIntensity: 3.2, sunPos: [30, 17, 20], ambient: 0.85, exposure: 0.84, stars: 0, puff: ['#fff1e0', '#a9a3b4'] },
+  day: { label: '昼', skyTop: '#2f74bd', horizon: '#bcd9ea', glow: '#fff3d8', cloud: '#ffffff', cover: 0.52, sea: '#0d5470', shallow: '#3fa6a2', sun: '#fff4e0', sunIntensity: 3.1, sunPos: [20, 34, 16], ambient: 0.8, exposure: 0.8, stars: 0, puff: ['#ffffff', '#8da6bf'] },
+  evening: { label: '夕', skyTop: '#46608f', horizon: '#e9a06f', glow: '#ff9a4a', cloud: '#e8a58c', cover: 0.56, sea: '#2c6076', shallow: '#6a9c98', sun: '#ffb376', sunIntensity: 4.2, sunPos: [-30, 16, 14], ambient: 1.5, exposure: 1.1, stars: 0.2, puff: ['#ffcfa6', '#75687f'] },
+  night: { label: '夜', skyTop: '#060d1c', horizon: '#1d2f4a', glow: '#9fb8e6', cloud: '#22324a', cover: 0.45, sea: '#07182a', shallow: '#17414f', sun: '#a9c4ff', sunIntensity: 2.2, sunPos: [-16, 26, 12], ambient: 3.2, exposure: 1.35, stars: 1, puff: ['#7388a8', '#1a2740'] },
 };
 
 // 今の時刻から時間帯を決める
@@ -18,72 +22,45 @@ export function timeFromClock(date = new Date()) {
 }
 
 export class Environment {
-  constructor(scene) {
+  constructor(scene, renderer) {
     this.scene = scene;
-    this.hemi = new THREE.HemisphereLight('#ffffff', '#5a6b5a', 1.4);
-    this.sun = new THREE.DirectionalLight('#ffffff', 2.2);
+    this.renderer = renderer;
+    this.sun = new THREE.DirectionalLight('#ffffff', 3);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 1;
-    Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
-    this.sun.shadow.bias = -0.0005;
-    scene.add(this.hemi, this.sun, this.sun.target);
+    this.sun.shadow.radius = 2;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.02;
+    this.sunDir = new THREE.Vector3(0, 1, 0);
+    scene.add(this.sun, this.sun.target);
+    scene.fog = new THREE.Fog('#ffffff', 110, 860);
 
-    // 海：波は GPU（頂点シェーダー）で動かす。CPU で頂点を書き換えないので軽い
-    const geo = new THREE.PlaneGeometry(420, 420, 60, 60);
-    geo.rotateX(-Math.PI / 2);
-    this.seaTime = { value: 0 };
-    const seaMat = new THREE.MeshStandardMaterial({ color: '#3f93bf', roughness: 0.35, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.92 });
-    seaMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = this.seaTime;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;')
-        .replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\ntransformed.y += sin(position.x * 0.08 + uTime * 0.8) * 0.18 + cos(position.z * 0.1 + uTime * 0.6) * 0.14;',
-        );
-    };
-    this.sea = new THREE.Mesh(geo, seaMat);
-    this.sea.position.y = -1.3;
-    this.sea.receiveShadow = true;
-    scene.add(this.sea);
-
-    this.clouds = this.makeClouds();
-    scene.add(this.clouds);
+    this.sky = new Sky(scene);
+    this.water = new Water(scene);
+    this.banks = [];
+    this.makeClouds();
     this.stars = this.makeStars();
     scene.add(this.stars);
     this.setTime('day');
   }
 
-  // ふんわりした雲：なめらかな球をいくつも重ね、縁を少し透かす
   makeClouds() {
-    const g = new THREE.Group();
     const r = rng(7);
-    this.cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, transparent: true, opacity: 0.9, emissive: '#ffffff', emissiveIntensity: 0.12 });
-    const sphere = new THREE.SphereGeometry(1, 20, 14);
-    for (let i = 0; i < 9; i++) {
-      const cloud = new THREE.Group();
-      const count = 7 + Math.floor(r() * 4);
-      for (let k = 0; k < count; k++) {
-        const t = k / (count - 1);
-        const size = 1.3 + Math.sin(t * Math.PI) * 1.4 + r() * 0.5;
-        const puff = new THREE.Mesh(sphere, this.cloudMat);
-        puff.position.set((t - 0.5) * 7 + (r() - 0.5) * 0.8, Math.sin(t * Math.PI) * 0.9 + r() * 0.4, (r() - 0.5) * 2.2);
-        puff.scale.set(size, size * 0.72, size * 0.9);
-        cloud.add(puff);
-      }
-      // 平らな底
-      const base = new THREE.Mesh(sphere, this.cloudMat);
-      base.scale.set(4.2, 0.7, 1.6);
-      base.position.y = -0.3;
-      cloud.add(base);
+    for (let i = 0; i < 11; i++) {
+      const bank = cumulus(r);
       const a = r() * Math.PI * 2;
-      const d = 45 + r() * 50;
-      cloud.position.set(Math.cos(a) * d, 16 + r() * 10, Math.sin(a) * d);
-      cloud.userData = { speed: 0.4 + r() * 0.6 };
-      g.add(cloud);
+      const d = 60 + r() * 70;
+      bank.mesh.position.set(Math.cos(a) * d, 17 + r() * 14, Math.sin(a) * d);
+      bank.mesh.scale.setScalar(1);
+      bank.speed = 0.4 + r() * 0.6;
+      this.addBank(bank);
+      this.scene.add(bank.mesh);
     }
-    return g;
+  }
+
+  // 雲や霧を足す（描く順番を毎回そろえるため）
+  addBank(bank) {
+    this.banks.push(bank);
   }
 
   makeStars() {
@@ -105,28 +82,46 @@ export class Environment {
     const t = TIMES[key] ?? TIMES.day;
     this.time = key;
     ambience.night = key === 'evening' || key === 'night';
-    const sky = new THREE.Color(t.sky);
-    this.scene.background = sky;
-    this.scene.fog = new THREE.Fog(t.fog, 90, 260);
-    this.hemi.intensity = t.hemi;
+    this.sky.set(key, t);
+    this.scene.environment = this.sky.light(this.renderer);
+    this.scene.environmentIntensity = t.ambient;
+    this.scene.fog.color.set(t.horizon);
+    this.renderer.toneMappingExposure = t.exposure;
     this.sun.color.set(t.sun);
     this.sun.intensity = t.sunIntensity;
-    this.sun.position.set(...t.sunPos);
-    this.sea.material.color.set(t.sea);
+    this.sunDir.set(...t.sunPos).normalize();
+    this.water.setColors(t.sea, t.shallow, t.horizon);
     this.stars.material.opacity = t.stars;
     this.stars.visible = t.stars > 0;
-    const cloud = { night: ['#4f5c75', '#1e2a40'], evening: ['#f6d6c6', '#f2a080'], morning: ['#fff1e6', '#ffd8bf'], day: ['#ffffff', '#ffffff'] }[key] ?? ['#ffffff', '#ffffff'];
-    this.cloudMat.color.set(cloud[0]);
-    this.cloudMat.emissive.set(cloud[1]);
-    this.cloudMat.emissiveIntensity = key === 'night' ? 0.05 : 0.12;
+    cloudUniforms.uLit.value.set(t.puff[0]);
+    cloudUniforms.uShade.value.set(t.puff[1]);
+    cloudUniforms.uSun.value.copy(this.sunDir);
   }
 
-  update(time, moving) {
-    if (!moving) return;
-    this.seaTime.value = time;
-    this.clouds.children.forEach((c) => {
-      c.position.x += c.userData.speed * 0.02;
-      if (c.position.x > 110) c.position.x = -110;
-    });
+  // 影は見ている範囲だけに使う（寄るほど、くっきりする）
+  focus(target, distance) {
+    const reach = Math.min(70, Math.max(11, distance * 0.62));
+    const camera = this.sun.shadow.camera;
+    if (Math.abs(camera.right - reach) > reach * 0.12) {
+      Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 260 });
+      camera.updateProjectionMatrix();
+    }
+    // 影の縁がちらつかないように、少しずつ動かす
+    const step = reach / 8;
+    this.sun.target.position.set(Math.round(target.x / step) * step, 0, Math.round(target.z / step) * step);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 130);
+  }
+
+  update(time, moving, camera) {
+    this.sky.dome.position.copy(camera.position);
+    if (moving) {
+      clock.value = time;
+      for (const { mesh, speed } of this.banks) {
+        if (!speed) continue;
+        mesh.position.x += speed * 0.02;
+        if (mesh.position.x > 130) mesh.position.x = -130;
+      }
+    }
+    for (const bank of this.banks) if (bank.mesh.visible) bank.sort(camera);
   }
 }

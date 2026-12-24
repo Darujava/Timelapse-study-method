@@ -22,6 +22,8 @@ PAGES = {
 }
 MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').rglob('*.js')) + ['vendor/mp4-muxer.mjs', 'vendor/three.js']
 THUMBS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'icons/worlds').glob('*.jpg'))
+# 地球の絵。読み込む JS の版の印が ?v= になるので、中身が変わったときに印も変わるようにする
+ATLAS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'icons/atlas').glob('*.jpg'))
 
 
 def digest(paths):
@@ -33,7 +35,7 @@ def digest(paths):
 
 
 def main():
-    version = digest(CSS + MODULES + THUMBS)
+    version = digest(CSS + MODULES + THUMBS + ATLAS)
     # import map：モジュールどうしの import（'./store.js' など）にも同じ印を付ける
     imports = {f'./{p}': f'./{p}?v={version}' for p in MODULES}
     importmap = json.dumps({'imports': imports}, indent=2, ensure_ascii=False).replace('\n', '\n  ')

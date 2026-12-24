@@ -8,6 +8,7 @@ import { MiniWindow } from './mini.js';
 import { DESIGN_NAMES } from './overlay.js';
 import { getWorld } from './world/worlds.js';
 import * as dashboardSync from './dashboard-sync.js';
+import { startWorldSync, syncNow } from './world/sync.js';
 import { escapeHtml, formatDuration, formatInterval, formatRemaining, createBanners, createConfirm } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -488,6 +489,7 @@ async function finishRecording({ auto = false } = {}) {
   banners.remove('reconnect');
   releaseWakeLock();
   render();
+  syncNow(); // render で、撮影した時間が保存されている
   if (auto) {
     const message = '設定した時間になったので、撮影を終了しました。書き出して保存してください。';
     banners.show('auto-stop', { kind: 'success', html: `<strong>撮影が終わりました。</strong> ${message}` });
@@ -714,6 +716,7 @@ window.addEventListener('pagehide', () => {
 });
 dashboardSync.recoverRecording();
 dashboardSync.startAutoFlush();
+startWorldSync(() => worldCard.reload());
 
 window.addEventListener('beforeunload', (event) => {
   if (recorder.active) event.preventDefault();

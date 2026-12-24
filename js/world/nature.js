@@ -45,7 +45,7 @@ export function fbm3(x, y, z, octaves = 4) {
   return sum;
 }
 const ridge3 = (x, y, z, octaves) => 1 - Math.abs(fbm3(x, y, z, octaves)) * 2.4;
-const smooth = (a, b, v) => fade(Math.min(1, Math.max(0, (v - a) / (b - a))));
+export const smooth = (a, b, v) => fade(Math.min(1, Math.max(0, (v - a) / (b - a))));
 
 function meshOf(geometry, material) {
   const m = new THREE.Mesh(geometry, material);
@@ -92,7 +92,7 @@ export function polygonOutline(points) {
 }
 
 // 輪郭の外向きの向き（角はなめらかに）
-function outward(outline) {
+export function outward(outline) {
   const n = outline.length;
   return outline.map((_, i) => {
     let x = 0;
@@ -290,6 +290,7 @@ export function shoreRocks(outline, { rock = '#7d7468', seed = 1, count = 34, av
   const r = rng(seed * 31 + 7);
   const dirs = outward(outline);
   const g = new THREE.Group();
+  g.userData.shoreRocks = true; // 名所を1つの土地にのせるときに隠す（world-page/archipelago.js）
   const spots = [[], [], []];
   const dummy = new THREE.Object3D();
   for (let k = 0; k < count; k++) {

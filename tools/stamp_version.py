@@ -23,7 +23,7 @@ PAGES = {
 MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').rglob('*.js')) + ['vendor/mp4-muxer.mjs', 'vendor/three.js']
 THUMBS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'icons/worlds').glob('*.jpg'))
 # 地球の絵。読み込む JS の版の印が ?v= になるので、中身が変わったときに印も変わるようにする
-ATLAS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'icons/atlas').glob('*.jpg'))
+ATLAS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'icons/atlas').rglob('*.*'))
 
 
 def digest(paths):

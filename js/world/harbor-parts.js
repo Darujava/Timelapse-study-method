@@ -93,7 +93,7 @@ function rowboat(color) {
   bow.rotation.x = Math.PI / 2;
   bow.rotation.y = Math.PI / 4;
   bow.scale.set(1, 1, 0.5);
-  b.add(hull, bow, mesh(new THREE.BoxGeometry(0.4, 0.04, 0.12), mat('#8a6a48'), 0, 0.12, 0), mesh(new THREE.BoxGeometry(0.36, 0.02, 0.9), mat('#d9c9a8'), 0, 0.1, 0));
+  b.add(hull, bow, mesh(new THREE.BoxGeometry(0.4, 0.04, 0.12), mat('#8a6a48'), 0, 0.12, 0), mesh(new THREE.BoxGeometry(0.36, 0.02, 0.9), mat('#d9c9a8'), 0, 0.108, 0));
   // オール
   b.add(beam([-0.2, 0.12, 0], [-0.7, -0.05, 0.25], 0.015, mat('#8a6a48')), beam([0.2, 0.12, 0], [0.7, -0.05, 0.25], 0.015, mat('#8a6a48')));
   return b;

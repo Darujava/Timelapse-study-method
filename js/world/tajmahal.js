@@ -95,7 +95,7 @@ function terrace() {
 function plinth() {
   const g = group(0, 0.32, PLINTH.z);
   const { half, h } = PLINTH;
-  g.add(box(half * 2, h, half * 2, marble()), box(half * 2 + 0.08, 0.05, half * 2 + 0.08, cream(), 0, h - 0.05, 0), box(half * 2 + 0.08, 0.05, half * 2 + 0.08, cream()));
+  g.add(box(half * 2, h, half * 2, marble()), box(half * 2 + 0.08, 0.05, half * 2 + 0.08, cream(), 0, h - 0.062, 0), box(half * 2 + 0.08, 0.05, half * 2 + 0.08, cream()));
   // 壁に並ぶ浅いアーチ
   const panels = [];
   for (let i = -9; i <= 9; i++) for (let s = 0; s < 4; s++) {

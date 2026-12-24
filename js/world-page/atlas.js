@@ -1,8 +1,10 @@
 // Atlas：世界の名所を探す・集める、回せる地球儀
-// 絵は icons/atlas/（標高・海の深さ・衛星写真から前もって作ったもの）。動いている間だけ描く
+// 絵は icons/atlas/（衛星写真・標高・海の深さから前もって作ったもの）。近づくと、見えている所だけ
+// 細かい絵を重ねる（globe-tiles.js）。動いている間だけ描く
 import { THREE } from '../world/kit.js';
 import { PLACES, REGIONS } from '../world/places.js';
 import { escapeHtml } from '../ui.js';
+import { GlobeTiles } from './globe-tiles.js';
 
 const MERGE = 40; // これより近いピンは、1つにまとめる（px）
 const image = (name) => new URL(`../../icons/atlas/${name}${new URL(import.meta.url).search}`, import.meta.url).href;
@@ -18,6 +20,8 @@ const GLOBE = {
   fragmentShader: `
 uniform sampler2D uMap, uSea;
 uniform vec3 uSun;
+uniform vec4 uBox; // 地球全体の絵の中で、この面が受け持つ所（左・下・幅・高さ）
+uniform float uFade;
 varying vec2 vUv;
 varying vec3 vAt;
 void main() {
@@ -26,10 +30,12 @@ void main() {
   float day = smoothstep(-0.25, 0.75, dot(n, uSun));
   vec3 c = texture2D(uMap, vUv).rgb * (0.12 + day * 1.1);
   float shine = max(dot(n, normalize(uSun + v)), 0.0);
-  c += texture2D(uSea, vUv).r * vec3(1.0, 0.95, 0.82) * (pow(shine, 90.0) * 0.35 + pow(shine, 14.0) * 0.08);
+  // 海のてり返し。近づいたときは、海の色が見えるように弱くする
+  float glare = mix(0.3, 1.0, smoothstep(1.7, 3.6, length(cameraPosition)));
+  c += glare * texture2D(uSea, uBox.xy + vUv * uBox.zw).r * vec3(1.0, 0.95, 0.82) * (pow(shine, 90.0) * 0.35 + pow(shine, 14.0) * 0.08);
   // 縁は大気で青くかすむ
   c = mix(c, vec3(0.30, 0.58, 0.92) * (0.15 + day), pow(1.0 - max(dot(n, v), 0.0), 2.6) * 0.75);
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, uFade);
   #include <colorspace_fragment>
 }`,
 };
@@ -92,12 +98,18 @@ export class Atlas {
     const map = loader.load(image('earth.jpg'), redraw);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
-    const uniforms = { uMap: { value: map }, uSea: { value: loader.load(image('sea.jpg'), redraw) }, uSun: this.sun };
+    const sea = { value: loader.load(image('sea.jpg'), redraw) };
+    const surface = (map, box, options) => new THREE.ShaderMaterial({ ...GLOBE, uniforms: { uMap: { value: map }, uSea: sea, uSun: this.sun, uBox: { value: box }, uFade: { value: 1 } }, ...options });
+    // 細かい絵は、もとの球と同じ面に重なるので、奥行きを比べずに段の順で上から塗る
+    this.tiles = new GlobeTiles({ material: (map, box) => surface(map, box, { transparent: true, depthTest: false, depthWrite: false }), redraw, reducedMotion: this.reducedMotion });
     this.scene.add(
       stars(),
-      new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.ShaderMaterial({ ...GLOBE, uniforms })),
-      new THREE.Mesh(new THREE.SphereGeometry(1.14, 64, 48), new THREE.ShaderMaterial({ ...HALO, uniforms: { uSun: this.sun }, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })),
+      new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), surface(map, [0, 0, 1, 1])),
+      this.tiles.group,
     );
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.14, 64, 48), new THREE.ShaderMaterial({ ...HALO, uniforms: { uSun: this.sun }, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.renderOrder = 10; // 細かい絵のあと
+    this.scene.add(halo);
     this.controls = new THREE.OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enablePan: false, enableDamping: !this.reducedMotion(), dampingFactor: 0.08, minDistance: 1.7, maxDistance: 9, minPolarAngle: 0.25, maxPolarAngle: Math.PI - 0.25 });
     this.controls.addEventListener('start', () => (this.flight = null));
@@ -181,6 +193,7 @@ export class Atlas {
     this.camera.updateMatrixWorld();
     // 太陽は、いつも見ている側の左上にある
     this.sun.value.set(-0.55, 0.45, 0.8).applyQuaternion(this.camera.quaternion).normalize();
+    if (this.tiles.update(this.camera, this.canvas.height, now)) this.wake();
     this.renderer.render(this.scene, this.camera);
     this.placePins();
   }

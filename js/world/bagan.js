@@ -119,7 +119,7 @@ function golden() {
   g.add(box(2.1, 0.07, 2.1, cream()));
   [[1.62, 0.17], [1.32, 0.17], [1.04, 0.17]].forEach(([w, h], i) => {
     const y = 0.07 + i * 0.17;
-    g.add(box(w, h, w, gold(), 0, y, 0), box(w + 0.06, 0.035, w + 0.06, mat('#b98526', { metalness: 0.6, roughness: 0.4 }), 0, y + h - 0.035, 0));
+    g.add(box(w, h, w, gold(), 0, y, 0), box(w + 0.06, 0.035, w + 0.06, mat('#b98526', { metalness: 0.6, roughness: 0.4 }), 0, y + h - 0.047, 0)); // 縁は床より少し低く（同じ高さだと、ちらつく）
     for (const a of [-1, 1]) for (const b of [-1, 1]) g.add(place(bell(0.055, gold()), a * w * 0.46, y + h, b * w * 0.46));
     for (let q = 0; q < 4; q++) g.add(place(box(0.24, h, 0.1, cream()), Math.sin((q * Math.PI) / 2) * (w / 2 + 0.04), y, Math.cos((q * Math.PI) / 2) * (w / 2 + 0.04), (q * Math.PI) / 2));
   });
@@ -134,7 +134,7 @@ function pyramid() {
   const t = temple({ w: 1.42, h: 0.55, wall: brick(), trim: brickDark(), terraces: 0, deep: 0.3 });
   for (let i = 0; i < 6; i++) {
     const s = 1.3 - i * 0.19;
-    t.g.add(box(s, 0.14, s, brick(), 0, t.y + i * 0.135, 0), box(s + 0.045, 0.03, s + 0.045, brickPale(), 0, t.y + i * 0.135 + 0.11, 0));
+    t.g.add(box(s, 0.14, s, brick(), 0, t.y + i * 0.135, 0), box(s + 0.045, 0.03, s + 0.045, brickPale(), 0, t.y + i * 0.135 + 0.098, 0));
     if (i < 5) for (const a of [-1, 1]) for (const b of [-1, 1]) t.g.add(place(bell(0.04, brickPale()), a * s * 0.46, t.y + (i + 1) * 0.135, b * s * 0.46));
   }
   t.g.add(box(0.26, 0.1, 0.26, brickDark(), 0, t.y + 0.81, 0));

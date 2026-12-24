@@ -111,7 +111,7 @@ export function fountain() {
   const g = group();
   const stone = mat('#cfc8bc');
   g.add(mesh(new THREE.CylinderGeometry(1.15, 1.2, 0.35, 32), stone, 0, 0.18, 0));
-  g.add(mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.05, 32), mat('#4a9cc8', { roughness: 0.1 }), 0, 0.33, 0));
+  g.add(mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.05, 32), mat('#4a9cc8', { roughness: 0.1 }), 0, 0.342, 0));
   const rim = mesh(new THREE.TorusGeometry(1.1, 0.07, 8, 40), stone, 0, 0.36, 0);
   rim.rotation.x = Math.PI / 2;
   g.add(rim);

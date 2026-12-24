@@ -66,7 +66,7 @@ const LEVELS = [[3.55, 0.1, 0.3], [3.12, 0.4, 0.36], [2.72, 0.76, 0.36], [2.32, 
 function level(k) {
   const [s, y, h] = LEVELS[k];
   const g = group(0, 0, C);
-  g.add(slab(s + 0.07, 0.07, pale(), y), slab(s, h, stone(), y), slab(s + 0.05, 0.05, pale(), y + h - 0.05));
+  g.add(slab(s + 0.07, 0.07, pale(), y), slab(s, h, stone(), y), slab(s + 0.05, 0.05, pale(), y + h - 0.062)); // 縁石は床より少し低く（同じ高さだと、ちらつく）
   const reliefs = [];
   const carved = [];
   const r = rng(k + 3);
@@ -139,7 +139,7 @@ function stairs() {
 
 const DECK = 1.82;
 const RINGS = [[1.4, 24, 0], [1.03, 18, 0.13], [0.68, 12, 0.26]]; // [半径, 塔の数, 高さ]
-const disc = (r, h, y) => group(0, 0, 0, mesh(new THREE.CylinderGeometry(r, r + 0.03, h, 72), stone(), 0, y + h / 2, 0), mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.03, 72), pale(), 0, y + h - 0.012, 0));
+const disc = (r, h, y) => group(0, 0, 0, mesh(new THREE.CylinderGeometry(r, r + 0.03, h, 72), stone(), 0, y + h / 2, 0), mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.03, 72), pale(), 0, y + h - 0.003, 0));
 const circles = () => group(0, DECK, C, ...RINGS.map(([r, , y]) => disc(r + 0.17, 0.13, y)));
 
 // 透かしの入った釣鐘形の塔。中に仏像が座る

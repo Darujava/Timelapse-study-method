@@ -16,6 +16,18 @@ export const LOADERS = {
   kyoto: () => import('../world/kyoto.js'),
   osaka: () => import('../world/osaka.js'),
   tokyo: () => import('../world/tokyo.js'),
+  greatwall: () => import('../world/greatwall.js'),
+  guilin: () => import('../world/guilin.js'),
+  halong: () => import('../world/halong.js'),
+  everest: () => import('../world/everest.js'),
+  petra: () => import('../world/petra.js'),
+  borobudur: () => import('../world/borobudur.js'),
+  bagan: () => import('../world/bagan.js'),
+  gyeongbok: () => import('../world/gyeongbok.js'),
+  taipei: () => import('../world/taipei.js'),
+  marina: () => import('../world/marina.js'),
+  angkor: () => import('../world/angkor.js'),
+  tajmahal: () => import('../world/tajmahal.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用）

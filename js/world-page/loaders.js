@@ -29,6 +29,9 @@ export const LOADERS = {
   giza: () => import('../world/giza.js'),
   opera: () => import('../world/opera.js'),
   uluru: () => import('../world/uluru.js'),
+  baobab: () => import('../world/baobab.js'),
+  kilimanjaro: () => import('../world/kilimanjaro.js'),
+  victoria: () => import('../world/victoria.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

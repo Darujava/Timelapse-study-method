@@ -2,7 +2,7 @@
 import { THREE, StagedWorld, ambience, group, instanced, islandBase, mat, mergeStatic, mesh, rng } from './kit.js';
 import { clumpGeometry, fbm3, grass, leafMat, rockGeometry, rockMat, roundOutline, smooth } from './nature.js';
 import { box, lathe, scatter, v2 } from './monument-kit.js';
-import { crag, people, place, terrain, unit } from './scenery-kit.js';
+import { camel, crag, people, place, terrain, unit } from './scenery-kit.js';
 import { getWorld } from './worlds.js';
 
 const SOIL = ['#c39a6b', '#ab8258'];
@@ -167,30 +167,6 @@ function colonnade() {
   return g;
 }
 
-// ラクダ
-function camel(x, z, turn, rider, lying = false) {
-  const g = place(group(), x, land(x, z) - (lying ? 0.13 : 0), z, turn);
-  const fur = mat('#b98f5f', { surface: 'thatch' });
-  const part = (sx, sy, sz, px, py, pz) => {
-    const m = mesh(new THREE.SphereGeometry(1, 12, 9), fur, px, py, pz);
-    m.scale.set(sx, sy, sz);
-    g.add(m);
-    return m;
-  };
-  part(0.17, 0.085, 0.075, 0, 0.29, 0);
-  part(0.075, 0.075, 0.05, 0.0, 0.365, 0);
-  const neck = [[0.13, 0.29], [0.21, 0.28], [0.26, 0.35], [0.27, 0.45]];
-  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neck.map(([a, b]) => new THREE.Vector3(a, b, 0))), 12, 0.028, 8), fur));
-  part(0.055, 0.028, 0.025, 0.305, 0.46, 0);
-  if (!lying) for (const [a, b] of [[0.12, 0.035], [0.12, -0.035], [-0.12, 0.035], [-0.12, -0.035]]) g.add(mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.27, 7), fur, a, 0.135, b));
-  const cloth = mesh(new THREE.CylinderGeometry(0.083, 0.095, 0.15, 14, 1, true, -1.9, 3.8), mat(rider ?? '#a3352c', { side: THREE.DoubleSide }), -0.01, 0.31, 0);
-  cloth.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-  cloth.rotation.order = 'YXZ';
-  g.add(box(0.13, 0.02, 0.17, mat(rider ?? '#a3352c'), 0, 0.4, 0), box(0.12, 0.1, 0.02, mat('#d9a441'), 0, 0.3, 0.082), box(0.12, 0.1, 0.02, mat('#d9a441'), 0, 0.3, -0.082));
-  if (rider) g.add(people([[0, 0.4, 0, '#ece4d3']], { s: 1.05 }));
-  return g;
-}
-
 function oleander() {
   const spots = scatter(20, { seed: 51, radius: 5.4, size: [0.15, 0.26], y: (x, z) => land(x, z), ok: open });
   const r = rng(6);
@@ -237,7 +213,7 @@ export default class Petra extends StagedWorld {
       theatre: theatre(),
       colonnade: colonnade(),
       oleander: oleander(),
-      camels: group(0, 0, 0, camel(-0.75, 0.55, 0.4, null, true), camel(0.35, 1.75, 1.2, '#a3352c'), camel(0.1, 2.65, 1.35, '#2f5f7a')),
+      camels: group(0, 0, 0, camel(-0.75, land(-0.75, 0.55), 0.55, 0.4, null, true), camel(0.35, land(0.35, 1.75), 1.75, 1.2, '#a3352c'), camel(0.1, land(0.1, 2.65), 2.65, 1.35, '#2f5f7a')),
       visitors: people([[0.3, 0.1, -0.35, '#3f6a8a'], [0.5, 0.1, -0.3, '#c9a24a'], [-0.35, land(-0.35, 1.2), 1.2, '#ece4d3'], [1.55, land(1.55, 1.6) + 0.03, 1.6, '#b5503a'], [1.75, land(1.75, 1.75) + 0.03, 1.75, '#4f7a5a'], [-2.9, land(-2.9, 0.1), 0.1, '#ece4d3']]),
       complete: candles(),
     });

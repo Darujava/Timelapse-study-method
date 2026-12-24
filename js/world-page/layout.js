@@ -15,6 +15,9 @@ export const TERRAIN = {
   everest: { tint: '#7d7459', spread: 3 },
   petra: { tint: '#b98f62', spread: 3 },
   bagan: { tint: '#98794c', spread: 2 },
+  giza: { tint: '#c9a672', spread: 3 },
+  uluru: { tint: '#a35836', spread: 3 },
+  kilimanjaro: { tint: '#a08c4a', spread: 2 },
 };
 // 海に面して置く名所。angle：海の向き
 const COASTAL = { harbor: Math.PI / 2 };

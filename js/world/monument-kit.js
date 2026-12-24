@@ -127,6 +127,46 @@ export function sugarPalms(spots, { seed = 9 } = {}) {
   return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.05, 0.075, 1, 8), mat('#6f6152', { surface: 'bark' }), trunks), instanced(leaf, leafMat('leaf'), leaves));
 }
 
+// ナツメヤシ：羽のような葉が、噴水のように広がる
+let frond = null;
+function frondGeometry() {
+  if (frond) return frond;
+  const pos = [];
+  const col = [];
+  const N = 15;
+  const spine = (t) => [t * 0.92, 0.42 * t - 0.82 * t * t, 0];
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [spine(i / N), spine((i + 1) / N)];
+    const long = 0.25 * Math.sin(((i + 1.6) / (N + 1.6)) * Math.PI) ** 0.6;
+    for (const s of [-1, 1]) {
+      const tip = [b[0] + 0.1, b[1] - long * 0.42, s * long];
+      pos.push(...(s > 0 ? [a, tip, b] : [a, b, tip]).flat());
+      const k = 0.75 + (i / N) * 0.35;
+      col.push(k, k, k, k * 1.15, k * 1.15, k * 1.15, k, k, k);
+    }
+  }
+  frond = new THREE.BufferGeometry();
+  frond.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  frond.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.map((_, i) => [0.25, 0.95, 0][i % 3])), 3));
+  frond.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  frond.userData.shared = true;
+  return frond;
+}
+export function datePalms(spots, { seed = 4, colors = ['#66803c', '#587034', '#768c48'] } = {}) {
+  const r = rng(seed);
+  const trunks = [];
+  const leaves = [];
+  for (const [x, y, z, s] of spots) {
+    const h = s * (1.9 + r() * 0.9);
+    trunks.push({ position: [x, y + h / 2, z], scale: [s, h, s] });
+    for (let i = 0; i < 20; i++) {
+      const up = 0.95 - (i / 20) * 1.5;
+      leaves.push({ position: [x, y + h, z], rotation: [0, i * 2.39996 + r() * 0.4, up], scale: s * (0.8 + r() * 0.25), color: colors[i % colors.length] });
+    }
+  }
+  return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.045, 0.065, 1, 8), mat('#7a6248', { surface: 'bark' }), trunks), instanced(frondGeometry(), leafMat('leaf'), leaves));
+}
+
 // 種から、条件に合う場所を集める
 export function scatter(count, { seed = 1, radius = 5.6, size = [0.3, 0.5], y = () => 0.08, ok = () => true }) {
   const r = rng(seed);

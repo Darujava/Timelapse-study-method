@@ -26,6 +26,9 @@ export const LOADERS = {
   gyeongbok: () => import('../world/gyeongbok.js'),
   taipei: () => import('../world/taipei.js'),
   marina: () => import('../world/marina.js'),
+  giza: () => import('../world/giza.js'),
+  opera: () => import('../world/opera.js'),
+  uluru: () => import('../world/uluru.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

@@ -19,6 +19,8 @@ export const LOADERS = {
   greatwall: () => import('../world/greatwall.js'),
   guilin: () => import('../world/guilin.js'),
   halong: () => import('../world/halong.js'),
+  everest: () => import('../world/everest.js'),
+  petra: () => import('../world/petra.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

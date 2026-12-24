@@ -1,6 +1,6 @@
 // 世界の名所の景色に共通の部品：起伏のある地形、切り立った岩山、反った瓦屋根、窓の並ぶビル、霧・煙・気球・舟・人・花火
 import { THREE, group, instanced, mat, mesh, rng } from './kit.js';
-import { fbm3, groundMat, lattice, noise3, paint, roundOutline, smooth } from './nature.js';
+import { fbm3, groundMat, lattice, noise3, outward, paint, polygonOutline, roundOutline, smooth } from './nature.js';
 import { box, v2 } from './monument-kit.js';
 
 export const unit = new THREE.BoxGeometry(1, 1, 1);
@@ -351,4 +351,42 @@ export function burst(show, time, on) {
     pos.needsUpdate = true;
     points.material.opacity = smooth(0, 0.05, t) * smooth(1, 0.55, t);
   }
+}
+
+// ---- 崖 ----
+// 輪郭 points の形に立つ、地層のある台地。flat(x, z) が 1 に近い所は、建物を彫れるように平らにする
+export function crag(points, h, { seed = 1, colors = ['#b9714f', '#d39a72', '#8f4d3b', '#c98d63'], surface = 'rock', rough = 1, flat = () => 0 } = {}) {
+  const outline = polygonOutline(points);
+  const dirs = outward(outline);
+  const n = outline.length;
+  const [cx, cz] = outline.reduce((c, p) => [c[0] + p[0] / n, c[1] + p[1] / n], [0, 0]);
+  const rows = [];
+  for (let j = 0; j <= 12; j++) {
+    const s = Math.max(0.001, j / 12);
+    rows.push(outline.map(([x, z]) => {
+      const [px, pz] = [cx + (x - cx) * s, cz + (z - cz) * s];
+      const dome = fbm3(px * 1.1 + seed, 3, pz * 1.1, 4) * 0.75 * rough;
+      return [px, h + dome - smooth(0.72, 1, s) ** 2 * 0.3, pz];
+    }));
+  }
+  const top = rows.at(-1).map((p) => p[1]);
+  for (let j = 1; j <= 34; j++) {
+    const t = j / 34;
+    rows.push(outline.map(([x, z], i) => {
+      const y = top[i] * (1 - t) - 0.05 * t;
+      const calm = 1 - flat(x, z);
+      const gully = 1 - Math.abs(fbm3(x * 1.2 + seed, y * 0.18, z * 1.2, 3)) * 2.6;
+      const strata = noise3(x * 0.3, y * 4.2 + fbm3(x * 0.6, seed, z * 0.6, 2) * 1.6, z * 0.3);
+      const push = (0.12 + (0.5 - gully) * 0.42 + strata * 0.09 + fbm3(x * 2.6, y * 2.6, z * 2.6, 3) * 0.2) * rough * calm * smooth(0, 0.12, t) + t * t * 0.22 * calm;
+      return [x + dirs[i][0] * push, y, z + dirs[i][1] * push];
+    }));
+  }
+  const [a, b, c, d] = colors.map((v) => new THREE.Color(v));
+  return painted(paint(lattice(rows, null), (col, x, y, z, ny) => {
+    const wave = fbm3(x * 0.5, y * 0.4 + seed, z * 0.5, 3) * 1.5;
+    const band = noise3(3, y * 3.4 + wave * 2, seed);
+    const fine = noise3(9, y * 11 + wave * 5, seed);
+    col.copy(a).lerp(b, smooth(0.05, 0.5, band)).lerp(c, smooth(-0.05, -0.5, band) * 0.85).lerp(d, smooth(0.1, 0.6, fine) * 0.5);
+    col.lerp(b, smooth(0.6, 0.9, ny) * 0.45);
+  }), surface);
 }

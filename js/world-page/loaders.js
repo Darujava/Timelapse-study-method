@@ -17,6 +17,8 @@ export const LOADERS = {
   osaka: () => import('../world/osaka.js'),
   tokyo: () => import('../world/tokyo.js'),
   greatwall: () => import('../world/greatwall.js'),
+  guilin: () => import('../world/guilin.js'),
+  halong: () => import('../world/halong.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

@@ -2,20 +2,14 @@
 import { THREE, StagedWorld, ambience, group, instanced, islandBase, mat, mesh, rng } from './kit.js';
 import { grass, roundOutline } from './nature.js';
 import { box, scatter, sugarPalms, trees, water } from './monument-kit.js';
+import { balloons, float, place, unit } from './scenery-kit.js';
 import { getWorld } from './worlds.js';
 
 const stone = () => mat('#95846a', { surface: 'stone' });
 const pale = () => mat('#b09d7e', { surface: 'stone' });
 const dark = () => mat('#736450', { surface: 'stone' });
 const lamp = new THREE.MeshStandardMaterial({ color: '#2f2a24', roughness: 1 }); // 入口や窓の奥
-const Z = -1.35; // 本殿のまんなか
-const unit = new THREE.BoxGeometry(1, 1, 1);
-
-const place = (part, x, y, z, turn = 0) => {
-  part.position.set(x, y, z);
-  part.rotation.y = turn;
-  return part;
-};
+const Z = -1.1; // 本殿のまんなか
 
 // 四角の輪（堀・基壇・回廊）
 const frame = (w, d, thick, h, material, y = 0) => group(0, y, 0, box(w, h, thick, material, 0, 0, (d - thick) / 2), box(w, h, thick, material, 0, 0, -(d - thick) / 2), box(thick, h, d - thick * 2, material, (w - thick) / 2, 0, 0), box(thick, h, d - thick * 2, material, -(w - thick) / 2, 0, 0));
@@ -138,7 +132,7 @@ const lift = (y, ...parts) => group(0, y, Z, ...parts);
 
 function moat() {
   const g = group(0, 0, Z + 0.25);
-  g.add(place(frame(9.0, 7.0, 0.72, 0.03, water('#4b6b62')), 0, 0.08, 0), frame(9.16, 7.16, 0.09, 0.1, pale(), 0.05), frame(7.56, 5.56, 0.09, 0.1, pale(), 0.05));
+  g.add(place(frame(8.4, 6.4, 0.72, 0.03, water('#4b6b62')), 0, 0.08, 0), frame(8.56, 6.56, 0.09, 0.1, pale(), 0.05), frame(6.96, 4.96, 0.09, 0.1, pale(), 0.05));
   return g;
 }
 
@@ -148,9 +142,9 @@ function lotus() {
   const pads = [];
   const flowers = [];
   for (let i = 0; i < 150; i++) {
-    const x = (r() - 0.5) * 8.6;
+    const x = (r() - 0.5) * 8;
     const front = r() < 0.7;
-    const z = Z + 0.25 + (front ? 3.14 : -3.14) + (r() - 0.5) * 0.5;
+    const z = Z + 0.25 + (front ? 2.84 : -2.84) + (r() - 0.5) * 0.5;
     if (front && Math.abs(x) < 0.55) continue;
     pads.push({ position: [x, 0.122 + r() * 0.006, z], rotation: [0, r() * 6, 0], scale: 0.05 + r() * 0.05, color: ['#5d8a4a', '#6f9a52', '#4c7a44'][i % 3] });
     if (r() < 0.3) flowers.push({ position: [x + 0.05, 0.17, z], scale: [0.035, 0.05, 0.035], color: ['#e79ab4', '#f3d3dd', '#d9688f'][i % 3] });
@@ -214,25 +208,8 @@ function sanctuary() {
 // 頂の回廊と、四隅の塔
 const cornerTowers = () => lift(TOP.y, ...[-1, 1].flatMap((x) => [-1, 1].map((z) => group(x * 0.92, 0, z * 0.92, box(0.52, 0.56, 0.52, stone()), box(0.6, 0.05, 0.6, pale(), 0, 0.52, 0), place(lotusTower(0.285, 1.0), 0, 0.56, 0)))));
 
-const inMoat = (x, z) => Math.abs(x) < 4.75 && Math.abs(z - Z - 0.25) < 3.75;
+const inMoat = (x, z) => Math.abs(x) < 4.45 && Math.abs(z - Z - 0.25) < 3.45;
 const onPath = (x, z) => Math.abs(x) < 0.7 && z > 0;
-
-// 熱気球：遺跡の上をゆっくりただよう
-function balloons() {
-  const g = group();
-  for (const [x, y, z, s, a, b] of [[-3.6, 4.4, 1.2, 0.5, '#c8553d', '#f0d9a8'], [3.9, 3.9, -2.4, 0.4, '#e0a63f', '#f6ead0']]) {
-    const balloon = group(x, y, z);
-    for (let i = 0; i < 12; i++) {
-      const gore = new THREE.LatheGeometry([[0.12, -1.15], [0.45, -0.75], [0.82, -0.3], [1, 0.2], [0.86, 0.66], [0.5, 0.94], [0, 1.02]].map(([r, h]) => new THREE.Vector2(r * s, h * s)), 3, (i / 12) * Math.PI * 2, Math.PI / 6);
-      balloon.add(mesh(gore, mat(i % 2 ? a : b, { side: THREE.DoubleSide }), 0, 0, 0));
-    }
-    balloon.add(box(0.2 * s, 0.17 * s, 0.2 * s, mat('#7a5534'), 0, -1.6 * s, 0));
-    for (const p of [-1, 1]) for (const q of [-1, 1]) balloon.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36 * s), mat('#4a3b2c'), p * 0.09 * s, -1.28 * s, q * 0.09 * s));
-    balloon.userData = { y, phase: x };
-    g.add(balloon);
-  }
-  return g;
-}
 
 export default class Angkor extends StagedWorld {
   static staticParts = ['island', 'moat', 'causeway', 'terrace', 'gallery', 'libraries', 'second', 'innerGallery', 'pyramid', 'corners', 'sanctuary'];
@@ -255,16 +232,13 @@ export default class Angkor extends StagedWorld {
       sanctuary: sanctuary(),
       forest: trees(scatter(44, { seed: 21, radius: 5.75, size: [0.36, 0.62], ok: (x, z) => !inMoat(x, z) && !(z > 2.3 && Math.abs(x) < 3.9) && Math.hypot(x, z) > 4.4 }), { colors: ['#4d6f33', '#3f602c', '#5c7d38', '#345427'], seed: 22 }),
       lotus: lotus(),
-      complete: balloons(),
+      complete: balloons([[-3.6, 4.4, 1.2, 0.5, '#c8553d', '#f0d9a8'], [3.9, 3.9, -2.4, 0.4, '#e0a63f', '#f6ead0']]),
     });
   }
 
   tick(minutes, time) {
     // 完成すると、夜は入口と窓に明かりがともる
     lamp.emissive.set(minutes >= 600 && ambience.night ? '#e89a3c' : '#000000');
-    for (const b of this.parts.complete.children) {
-      b.position.y = b.userData.y + Math.sin(time * 0.35 + b.userData.phase) * 0.22;
-      b.rotation.y = time * 0.05;
-    }
+    float(this.parts.complete, time);
   }
 }

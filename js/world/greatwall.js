@@ -1,7 +1,8 @@
 // 万里の長城：山の尾根をうねる城壁と、のろし台
 import { THREE, StagedWorld, ambience, group, instanced, islandBase, mat, mesh } from './kit.js';
-import { fbm3, grass, groundMat, lattice, paint, roundOutline, smooth } from './nature.js';
+import { fbm3, grass, roundOutline, smooth } from './nature.js';
 import { archPoints, box, merlons, ring, scatter, trees, v2 } from './monument-kit.js';
+import { drift, mist, rise, smoke, terrain, unit } from './scenery-kit.js';
 import { getWorld } from './worlds.js';
 
 const brick = () => mat('#a39580', { surface: 'stone' });
@@ -48,29 +49,14 @@ function land(x, z) {
   return 0.1 + Math.max(0, top * fall + rough * (0.4 + fall) + 0.12 * smooth(0.4, 1.5, best)) * (0.12 + edge * 0.88) * smooth(RIM + 0.15, RIM - 0.35, Math.hypot(x, z));
 }
 
+const SOIL = ['#667a3b', '#46602f']; // 島の地面と山裾の色
 function mountains() {
-  const SEG = 150;
-  const rows = [];
-  for (let j = 1; j <= 64; j++) {
-    const d = (j / 64) * (RIM + 0.15);
-    rows.push(Array.from({ length: SEG }, (_, i) => {
-      const a = (i / SEG) * Math.PI * 2;
-      const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
-      return [x, land(x, z) - (j === 64 ? 0.12 : 0), z];
-    }));
-  }
-  rows.unshift(rows[0].map(() => [0, land(0, 0), 0]));
-  const geo = lattice(rows, null);
-  const [green, deep, rock, dry] = ['#667a3b', '#46602f', '#8b7f6d', '#93884f'].map((c) => new THREE.Color(c));
-  paint(geo, (c, x, y, z, ny) => {
+  const [green, deep, rock, dry] = [...SOIL, '#8b7f6d', '#93884f'].map((c) => new THREE.Color(c));
+  return terrain(land, (c, x, y, z, ny) => {
     const n = fbm3(x * 1.1, y, z * 1.1, 4);
     c.copy(green).lerp(deep, smooth(-0.2, 0.25, n)).lerp(dry, smooth(0.1, 0.4, fbm3(x * 0.5, 2, z * 0.5, 3)) * 0.7);
     c.lerp(rock, smooth(0.74, 0.5, ny + n * 0.3));
-  });
-  const m = new THREE.Mesh(geo, groundMat('soil'));
-  m.castShadow = m.receiveShadow = true;
-  m.userData.noMerge = true;
-  return m;
+  }, { seed: 11, base: SOIL });
 }
 
 const WIDE = 0.27; // 城壁の幅の半分（上）
@@ -113,7 +99,6 @@ function strip(from, to, section, material) {
   return mesh(geo, material);
 }
 
-const unit = new THREE.BoxGeometry(1, 1, 1);
 // 城壁の1区間：石の土台、煉瓦の壁、石段の通路、目地
 function wall(from, to) {
   const g = group();
@@ -232,20 +217,15 @@ const deckOf = (t) => {
 // のろし：塔の屋上のかまどから、煙が上がる
 function beacons() {
   const g = group();
-  const smoke = [];
+  const fires = [];
   for (const t of [TOWERS[0], TOWERS[4]]) {
     const [x, y, z] = deckOf(t);
     const top = y + 0.35 + 0.86;
     g.add(mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.26, 12), base(), x, top + 0.13, z), mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 12), mat('#ff9a3d', { emissive: '#e8631a', emissiveIntensity: 1.4 }), x, top + 0.26, z));
-    for (let i = 0; i < 14; i++) {
-      const puff = mesh(new THREE.SphereGeometry(1, 10, 8), mat('#e9e6e0', { transparent: true, opacity: 0.17, depthWrite: false }), x, top, z);
-      puff.castShadow = false;
-      puff.userData = { x, z, y: top + 0.25, phase: i / 14 };
-      smoke.push(puff);
-      g.add(puff);
-    }
+    fires.push([x, top + 0.25, z]);
   }
-  g.userData = { smoke };
+  g.userData.smoke = smoke(fires);
+  g.add(g.userData.smoke);
   return g;
 }
 
@@ -271,31 +251,13 @@ function flags() {
   return g;
 }
 
-// 谷をただよう朝霧
-function mist() {
-  const g = group();
-  const m = mat('#f4f3ee', { transparent: true, opacity: 0.075, depthWrite: false });
-  [[-3.6, 1.0, -1.9, 1.35], [-0.6, 0.85, 1.7, 1.1], [2.0, 0.9, -2.3, 1.2], [3.9, 0.8, 2.6, 0.95], [-3.2, 0.7, -3.6, 1.0]].forEach(([x, y, z, s], i) => {
-    const cloud = group(x, y, z);
-    for (let k = 0; k < 10; k++) {
-      const puff = mesh(new THREE.SphereGeometry(1, 12, 8), m, (k - 4.5) * s * 0.22, Math.sin(k * 2.1 + i) * 0.07, Math.cos(k * 1.7 + i) * s * 0.22);
-      puff.scale.set(s * 0.5, s * 0.13, s * 0.4);
-      puff.castShadow = puff.receiveShadow = false;
-      cloud.add(puff);
-    }
-    cloud.userData = { x, phase: i * 1.3 };
-    g.add(cloud);
-  });
-  return g;
-}
-
 export default class GreatWall extends StagedWorld {
   static staticParts = ['island', 'kiln', 'wallWest', 'towerWest', 'wallMiddle', 'towerMiddle', 'wallEast', 'towerEast', 'battlements'];
   constructor(scene) {
     const outline = roundOutline(11);
     const cut = [Math.round(N * 0.27), Math.round(N * 0.68)];
     super(scene, getWorld('greatwall').stages, {
-      island: islandBase({ seed: 11, top: '#667a3b', top2: '#46602f', surface: 'soil', rock: '#8a7d6b' }),
+      island: islandBase({ seed: 11, top: SOIL[0], top2: SOIL[1], surface: 'soil', rock: '#8a7d6b' }),
       mountains: mountains(),
       grass: grass(outline, { seed: 11, count: 3400, height: 0.11, heightAt: land, avoid: (x, z) => Math.hypot(x, z) > RIM || away(x, z) < 0.42 }),
       pines: trees(scatter(46, { seed: 41, radius: 5.4, size: [0.2, 0.36], y: (x, z) => land(x, z) - 0.05, ok: (x, z) => away(x, z) > 0.62 && Math.hypot(x - 0.75, z - 3.55) > 1.1 }), { seed: 42 }),
@@ -311,19 +273,14 @@ export default class GreatWall extends StagedWorld {
       autumn: trees(scatter(64, { seed: 45, radius: 5.45, size: [0.18, 0.34], y: (x, z) => land(x, z) - 0.05, ok: (x, z) => away(x, z) > 0.58 && Math.hypot(x - 0.75, z - 3.55) > 1.05 }), { colors: autumn, seed: 46 }),
       flags: flags(),
       beacon: beacons(),
-      complete: mist(),
+      complete: mist([[-3.6, 1.0, -1.9, 1.35], [-0.6, 0.85, 1.7, 1.1], [2.0, 0.9, -2.3, 1.2], [3.9, 0.8, 2.6, 0.95], [-3.2, 0.7, -3.6, 1.0]]), // 谷をただよう朝霧
     });
   }
 
   tick(minutes, time) {
     lamp.emissive.set(minutes >= 600 && ambience.night ? '#e8953a' : '#000000');
     for (const cloth of this.parts.flags.userData.cloths) cloth.rotation.y = -0.5 + Math.sin(time * 2.4 + cloth.userData.phase) * 0.28;
-    for (const puff of this.parts.beacon.userData.smoke) {
-      const { x, y, z, phase } = puff.userData;
-      const t = (time * 0.09 + phase) % 1;
-      puff.position.set(x + t * t * 0.7 + Math.sin(t * 9 + phase * 6) * 0.05, y + t * 1.9, z - t * t * 0.3);
-      puff.scale.setScalar(0.08 + t * 0.26);
-    }
-    for (const cloud of this.parts.complete.children) cloud.position.x = cloud.userData.x + Math.sin(time * 0.12 + cloud.userData.phase) * 0.35;
+    rise(this.parts.beacon.userData.smoke, time);
+    drift(this.parts.complete, time);
   }
 }

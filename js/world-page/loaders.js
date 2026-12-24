@@ -24,6 +24,8 @@ export const LOADERS = {
   borobudur: () => import('../world/borobudur.js'),
   bagan: () => import('../world/bagan.js'),
   gyeongbok: () => import('../world/gyeongbok.js'),
+  taipei: () => import('../world/taipei.js'),
+  marina: () => import('../world/marina.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

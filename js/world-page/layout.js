@@ -10,7 +10,12 @@ const SMALLEST = 8.1; // 最初の島の半径
 const STEPS = 360;
 
 // まわりの地面の色。spread：その色が広がる幅
-export const TERRAIN = { snow: { tint: '#e8eef4', spread: 5 } };
+export const TERRAIN = {
+  snow: { tint: '#e8eef4', spread: 5 },
+  everest: { tint: '#7d7459', spread: 3 },
+  petra: { tint: '#b98f62', spread: 3 },
+  bagan: { tint: '#98794c', spread: 2 },
+};
 // 海に面して置く名所。angle：海の向き
 const COASTAL = { harbor: Math.PI / 2 };
 const COAST_ANGLES = [0, -0.75, 0.75, -1.5, 1.5, 2.3, -2.3, Math.PI];

@@ -4,7 +4,7 @@
 export {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry,
   Color, ConeGeometry, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, ExtrudeGeometry, Fog, Group,
-  IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial,
+  IcosahedronGeometry, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial,
   Object3D, OctahedronGeometry, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, RGBAFormat, Raycaster,
   RepeatWrapping, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, Spherical, TextureLoader, TorusGeometry, TubeGeometry, Vector2, Vector3,
   WebGLRenderer,

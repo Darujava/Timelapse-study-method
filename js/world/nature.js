@@ -112,7 +112,7 @@ export function outward(outline) {
 const centerOf = (outline) => outline.reduce((c, p) => [c[0] + p[0] / outline.length, c[1] + p[1] / outline.length], [0, 0]);
 
 // 輪を重ねた面（崖・地面・波打ち際）。rows[j][i] = [x, y, z]
-function lattice(rows, closeWith) {
+export function lattice(rows, closeWith) {
   const n = rows[0].length;
   const pos = [];
   rows.forEach((row) => row.forEach((p) => pos.push(...p)));
@@ -137,7 +137,7 @@ function lattice(rows, closeWith) {
   return geo;
 }
 
-function paint(geo, colorAt) {
+export function paint(geo, colorAt) {
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);

@@ -22,6 +22,7 @@ export const LOADERS = {
   everest: () => import('../world/everest.js'),
   petra: () => import('../world/petra.js'),
   borobudur: () => import('../world/borobudur.js'),
+  bagan: () => import('../world/bagan.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
 };

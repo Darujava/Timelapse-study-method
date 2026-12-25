@@ -5,25 +5,25 @@
 
 const STYLE = `
   :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  body { margin: 0; background: #111418; color: #e2e2e9; display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+  body { margin: 0; background: #0d1c19; color: #e0ebe6; display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
   .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; font-size: 13px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff5449; animation: blink 1.6s ease-in-out infinite; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff8a4f; animation: blink 1.6s ease-in-out infinite; }
   .paused .dot { background: #f2c53d; animation: none; }
   @keyframes blink { 50% { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
   .label { font-weight: 600; }
-  .frames { margin-left: auto; color: #c4c6d0; font-variant-numeric: tabular-nums; }
+  .frames { margin-left: auto; color: #a9bfb7; font-variant-numeric: tabular-nums; }
   .stage { position: relative; display: grid; place-items: center; min-height: 0; padding: 0 12px; }
   video { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; background: #000; }
   .time { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px;
     background: rgb(0 0 0 / 0.55); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
   .blind video { display: none; }
   .blind .time { position: static; transform: none; background: none; font-size: 40px; }
-  .foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; font-size: 12px; color: #c4c6d0; }
+  .foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; font-size: 12px; color: #a9bfb7; }
   .note { flex: 1; line-height: 1.4; }
-  button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #d6e3ff; color: #001b3e;
+  button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #d5e5de; color: #0f2b27;
     font: 600 13px/1 inherit; cursor: pointer; }
-  button:focus-visible { outline: 3px solid #aac7ff; outline-offset: 2px; }
+  button:focus-visible { outline: 3px solid #ff8a4f; outline-offset: 2px; }
 `;
 
 export class MiniWindow {

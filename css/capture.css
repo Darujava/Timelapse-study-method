@@ -1,0 +1,645 @@
+/* 撮影ページ：ダイヤルが主役の画面。部品の中に生の色を書かず、ここのトークンを使う */
+
+/* ===== この画面の色（淡い緑の面・深い緑の文字・朱色の目盛り） ===== */
+:root {
+  --md-primary: #0f2b27;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #b3cbc1;
+  --md-on-primary-container: #0f2b27;
+  --md-secondary-container: #b7cdc4;
+  --md-on-secondary-container: #0f2b27;
+  --md-tertiary-container: #f3d9c4;
+  --md-on-tertiary-container: #4a1c06;
+  --md-surface: #cfdcd6;
+  --md-on-surface: #0f2b27;
+  --md-on-surface-variant: #35514b;
+  --md-surface-container-lowest: #f4f8f6;
+  --md-surface-container-low: #d6e2dc;
+  --md-surface-container: #dde7e2;
+  --md-surface-container-high: #e4ece8;
+  --md-surface-container-highest: #bccfc7;
+  --md-outline: #55716a;
+  --md-outline-variant: #a5bab2;
+
+  --dial-on: #c9430f;
+  --dial-off: #8ea59d;
+  --preview-tool: rgb(15 43 39 / 0.85);
+  --font-dial: "TL Barlow", var(--font-sans);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-primary: #d5e5de;
+    --md-on-primary: #0f2b27;
+    --md-primary-container: #2b4a43;
+    --md-on-primary-container: #d5e5de;
+    --md-secondary-container: #2b4640;
+    --md-on-secondary-container: #d5e5de;
+    --md-tertiary-container: #5a2b12;
+    --md-on-tertiary-container: #ffdcc6;
+    --md-surface: #0d1c19;
+    --md-on-surface: #e0ebe6;
+    --md-on-surface-variant: #a9bfb7;
+    --md-surface-container-lowest: #081310;
+    --md-surface-container-low: #122420;
+    --md-surface-container: #162a26;
+    --md-surface-container-high: #1c322d;
+    --md-surface-container-highest: #243c36;
+    --md-outline: #7f968e;
+    --md-outline-variant: #38504a;
+
+    --dial-on: #ff8a4f;
+    --dial-off: #3f5852;
+  }
+}
+
+/* ===== ヘッダー ===== */
+.app-header-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.app-title,
+.rec-status {
+  margin-right: auto;
+  font: var(--type-title-medium);
+  font-weight: 700;
+}
+
+.rec-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--corner-full);
+  background: var(--dial-on);
+  animation: rec-pulse 2s var(--ease-standard) infinite;
+}
+
+/* 一時停止中は四角にして止める */
+.rec-status[data-paused="true"] .rec-dot {
+  border-radius: 2px;
+  animation: none;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.app-nav {
+  display: flex;
+}
+
+.app-nav-link,
+.head-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--corner-full);
+  background: transparent;
+  color: var(--md-on-surface);
+  font: var(--type-label-large);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.app-nav-link[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.app-nav-link:hover,
+.head-button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* ===== 配置 ===== */
+.layout {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-5) var(--space-6);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+}
+
+.stage {
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+
+@media (min-width: 840px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    align-items: center;
+    gap: clamp(var(--space-5), 5vw, 72px);
+    min-height: calc(100dvh - 72px);
+  }
+
+  .layout[data-mode="review"] {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
+
+.layout[data-mode="review"] .stage {
+  max-width: none;
+}
+
+.layout[data-mode="record"] .only-review,
+.layout[data-mode="review"] .only-record {
+  display: none !important;
+}
+
+/* ===== ダイヤル ===== */
+.dial {
+  position: relative;
+  width: min(100%, 740px, max(300px, calc(100dvh - 128px)));
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.dial-ticks {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dial-ticks line {
+  stroke: var(--dial-off);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke var(--motion-medium) var(--ease-standard);
+}
+
+.dial-ticks .major {
+  stroke-width: 8;
+}
+
+.dial-ticks .on {
+  stroke: var(--dial-on);
+}
+
+.dial-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.dial-label,
+.dial-note {
+  font: var(--type-body-medium);
+  font-size: clamp(0.875rem, 2.5cqi, 1.125rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.dial-time {
+  margin: 2.4cqi 0;
+  font: 600 22.7cqi/0.9 var(--font-dial);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.dial-time-long {
+  font-size: 19cqi;
+}
+
+.dial-note {
+  min-height: 1.7em;
+}
+
+.dial[data-state="paused"] :is(.dial-time, .dial-ticks) {
+  opacity: 0.55;
+}
+
+/* ===== プレビュー ===== */
+.preview-row {
+  position: relative;
+}
+
+.preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 72vh;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: var(--corner-large);
+  overflow: hidden;
+  background: #000;
+}
+
+.preview-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 撮影中のプレビューは、撮れる範囲（設定した縦横比）と同じに見せる */
+#preview {
+  object-fit: cover;
+}
+
+.preview-empty,
+.preview-blind {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  text-align: center;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  font: var(--type-body-medium);
+}
+
+.preview-blind {
+  gap: 0;
+}
+
+.preview-tools {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* 映像がないときは、隠す操作もいらない */
+.preview-row:has(#preview-empty:not([hidden])) .preview-tools {
+  display: none;
+}
+
+.preview-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--corner-full);
+  background: var(--preview-tool);
+  color: #fff;
+  font: var(--type-label-large);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.preview-tool:hover {
+  background: color-mix(in srgb, #fff 12%, var(--preview-tool));
+}
+
+.chip {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--corner-full);
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font: var(--type-label-large);
+}
+
+.chip-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-progress {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--corner-full);
+  background: var(--md-surface-container-high);
+  font: var(--type-label-large);
+}
+
+/* ===== 撮影と書き出しのボタン ===== */
+.record-actions,
+.review-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.btn-large {
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: 60px;
+  gap: var(--space-2);
+  font: var(--type-title-medium);
+  font-weight: 600;
+}
+
+.btn-outlined {
+  --btn-fg: var(--md-on-surface);
+  border: 2px solid currentColor;
+}
+
+/* 一時停止は2本の縦棒、再開は右向きの三角 */
+.btn-icon-pause {
+  width: 12px;
+  height: 14px;
+  background: linear-gradient(to right, currentColor 0 35%, transparent 35% 65%, currentColor 65% 100%);
+}
+
+.is-paused .btn-icon-pause {
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.review-bar {
+  margin-top: var(--space-5);
+}
+
+.review-title {
+  font: var(--type-title-large);
+  font-weight: 700;
+}
+
+.review-text {
+  margin-top: var(--space-1);
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+/* ===== 設定と状況の一覧 ===== */
+.facts {
+  margin: 20px 0 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: inherit;
+  font: var(--type-body-medium);
+  text-align: left;
+  text-decoration: none;
+}
+
+.fact:is(button, a) {
+  cursor: pointer;
+}
+
+.fact:is(button, a):hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.fact b,
+.fact dd {
+  margin: 0;
+  font: var(--type-title-medium);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.fact .fact-note {
+  grid-column: 1 / -1;
+  font: var(--type-label-medium);
+  font-weight: 400;
+  color: var(--md-on-surface-variant);
+}
+
+.fact-world progress {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: var(--space-2);
+}
+
+.world-card-news {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--corner-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  font: var(--type-label-large);
+}
+
+.world-news-in {
+  animation: news-in var(--motion-long) var(--ease-emphasized-decelerate);
+}
+
+@keyframes news-in {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+
+/* ===== 設定 ===== */
+/* 撮影の画面では右から出す。書き出しの画面では、結果を見ながら選べるよう横に並べる */
+.settings-pane {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-pane:focus {
+  outline: none;
+}
+
+.settings-pane .card-title {
+  margin-right: auto;
+}
+
+.layout[data-mode="record"] .settings-pane {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 20;
+  width: min(420px, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--md-surface-container);
+}
+
+.layout[data-mode="record"] .settings-pane:not([data-open]) {
+  display: none;
+}
+
+.layout[data-mode="record"] .settings-pane[data-open] {
+  animation: side-in var(--motion-medium) var(--ease-emphasized-decelerate);
+}
+
+.layout[data-mode="record"] .settings-pane .card {
+  border-radius: 0;
+  padding:
+    calc(var(--space-5) + env(safe-area-inset-top))
+    calc(var(--space-5) + env(safe-area-inset-right))
+    calc(var(--space-6) + env(safe-area-inset-bottom))
+    var(--space-5);
+}
+
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: var(--md-scrim);
+}
+
+@keyframes side-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.field-group {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* 閉じるボタンは、下まで送っても押せるように上に残す */
+.layout[data-mode="record"] .settings-pane .card-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: var(--space-3);
+  background: var(--md-surface-container);
+}
+
+.settings-pane .card-badge {
+  order: 1;
+}
+
+/* legend には grid の間隔が効かないので、ここであける */
+legend.field-label {
+  margin-bottom: var(--space-2);
+}
+
+.check input {
+  flex: none;
+}
+
+/* ===== ヒント ===== */
+.help-dialog {
+  max-width: min(480px, calc(100vw - 48px));
+}
+
+.help-heading {
+  margin: var(--space-5) 0 var(--space-2);
+  font: var(--type-title-medium);
+}
+
+.tips-list {
+  margin: 0;
+  padding-left: 1.25em;
+  display: grid;
+  gap: var(--space-2);
+  font: var(--type-body-medium);
+  color: var(--md-on-surface-variant);
+}
+
+/* ===== 縦向きの iPad など：ボタンまで一画面に入れる ===== */
+@media (min-width: 600px) and (max-width: 839px) {
+  .layout[data-mode="record"] .dial {
+    width: min(100%, 480px);
+  }
+}
+
+/* ===== スマホ ===== */
+@media (max-width: 599px) {
+  .app-header-inner {
+    padding: var(--space-1) var(--space-2) var(--space-1) 20px;
+    gap: 0;
+  }
+
+  /* 撮影の画面にいることは見出しで分かるので、行き先だけを出す */
+  .app-nav-link[aria-current="page"],
+  .head-button-text {
+    display: none;
+  }
+
+  .layout {
+    padding: 0 20px var(--space-5);
+    gap: var(--space-4);
+  }
+
+  .dial {
+    width: min(100%, 380px);
+  }
+
+  /* 映像は小さく、操作はその横に置く。カメラが動いていないときは案内を読めるよう幅いっぱい */
+  .layout[data-mode="record"] .preview-row:not(:has(#preview-empty:not([hidden]))) {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .layout[data-mode="record"] .preview {
+    width: 100%;
+  }
+
+  .preview-row:not(:has(#preview-empty:not([hidden]))) .preview-tools {
+    position: static;
+    flex-direction: column;
+  }
+
+  .btn-large {
+    min-height: 56px;
+  }
+
+  .preview-blind {
+    padding: var(--space-2);
+    font: var(--type-label-medium);
+  }
+}
+
+/* ===== 動きを減らす設定 ===== */
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot {
+    animation: none;
+  }
+
+  .layout[data-mode="record"] .settings-pane[data-open],
+  .world-news-in {
+    animation-name: fade-in;
+  }
+}

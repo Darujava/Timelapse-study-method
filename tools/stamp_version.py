@@ -14,10 +14,10 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CSS = ['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/world.css']
+CSS = ['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/capture.css', 'css/world.css']
 # ページごとの CSS と、最初に読み込む JS
 PAGES = {
-    'index.html': (['css/tokens.css', 'css/controls.css', 'css/style.css'], 'js/app.js'),
+    'index.html': (['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/capture.css'], 'js/app.js'),
     'world.html': (['css/tokens.css', 'css/controls.css', 'css/style.css', 'css/world.css'], 'js/world-page/main.js'),
 }
 MODULES = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'js').rglob('*.js')) + ['vendor/mp4-muxer.mjs', 'vendor/three.js']

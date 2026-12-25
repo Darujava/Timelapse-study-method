@@ -1,4 +1,4 @@
-// 撮影ページの「育てている島」カード（3D は使わない。ワールドページで見る）
+// 撮影ページの「育てている名所」の行（3D は使わない。ワールドページで見る）
 import { WorldProgress, isComplete, STORAGE_KEY } from './progress.js';
 import { getWorld, stageInfo, scaledStages, finishMinutes } from './worlds.js';
 
@@ -30,12 +30,8 @@ export class WorldCard {
     this.el = {
       card: $('world-card'),
       title: $('world-card-title'),
-      stage: $('world-card-stage'),
+      note: $('world-card-note'),
       bar: $('world-card-progress'),
-      nextLabel: $('world-card-next-label'),
-      next: $('world-card-next'),
-      finishLabel: $('world-card-finish-label'),
-      finish: $('world-card-finish'),
       news: $('world-card-news'),
     };
     // ワールドページで島を切り替えたら、こちらにも反映する
@@ -58,7 +54,7 @@ export class WorldCard {
   }
 
   // 撮影中は経過時間を足していき、表示を更新する
-  update(recording, { keepTick = false } = {}) {
+  update(recording, { keepTick = false, off = false } = {}) {
     if (!keepTick) this.progress.tick(recording);
     if (!this.enabled) return;
     const { el, progress } = this;
@@ -66,12 +62,9 @@ export class WorldCard {
 
     if (!island || isComplete(island)) {
       el.title.textContent = island ? `${islandName(progress.islands, island)}は完成しました` : '名所を選んでいません';
-      el.stage.textContent = 'Terra の「Atlas」で、次の名所を選んでください。それまでの撮影時間は貯金され、次の名所に足されます。';
-      el.bar.value = 1;
-      el.nextLabel.textContent = '貯金';
-      el.next.textContent = minutesText((progress.data.bankMs + progress.pendingMs) / 60000);
-      el.finishLabel.textContent = '完成した名所';
-      el.finish.textContent = `${progress.completedCount}つ`;
+      const bank = minutesText((progress.data.bankMs + progress.pendingMs) / 60000);
+      el.note.textContent = `Terra の「Atlas」で次の名所を選んでください（貯金 ${bank}）`;
+      el.bar.value = island ? 1 : 0;
       return;
     }
 
@@ -82,12 +75,12 @@ export class WorldCard {
     const finish = finishMinutes(world);
 
     el.title.textContent = islandName(progress.islands, island);
-    el.stage.textContent = `${current.name}　${current.note}`;
     el.bar.value = minutes / finish;
-    el.nextLabel.textContent = next ? `次は「${next.name}」` : '発展';
-    el.next.textContent = next ? `あと ${minutesText(Math.max(1, next.at - minutes))}` : 'すべて完成';
-    el.finishLabel.textContent = `完成まで（全${minutesText(finish)}）`;
-    el.finish.textContent = `あと ${minutesText(Math.max(1, finish - minutes))}`;
+    el.note.textContent = off
+      ? '撮影した時間を名所に数えない設定です'
+      : next
+        ? `次は「${next.name}」 あと ${minutesText(Math.max(1, next.at - minutes))}・完成まで あと ${minutesText(Math.max(1, finish - minutes))}`
+        : `完成まで あと ${minutesText(Math.max(1, finish - minutes))}`;
 
     // 撮影中に新しく発展したら知らせる
     const key = `${island.id}:${index}`;

@@ -2,7 +2,7 @@ import { FrameStore } from './store.js';
 import { TimelapseRecorder, OUTPUT_FPS, INITIAL_INTERVAL_MS, activeElapsed } from './recorder.js';
 import { exportSeconds, canExport } from './exporter.js';
 import { Review } from './review.js';
-import { Countdown, remainingText } from './countdown.js';
+import { Dial, remainingText } from './dial.js';
 import { WorldCard } from './world/card.js';
 import { MiniWindow } from './mini.js';
 import { DESIGN_NAMES } from './overlay.js';
@@ -19,32 +19,39 @@ const el = {
   previewEmpty: $('preview-empty'),
   previewEmptyText: $('preview-empty-text'),
   cameraStartButton: $('camera-start-button'),
-  recChip: $('rec-chip'),
-  recElapsed: $('rec-elapsed'),
-  meterNow: $('meter-now'),
-  meterTarget: $('meter-target'),
-  lengthProgress: $('length-progress'),
+  title: $('app-title'),
+  recStatus: $('rec-status'),
   recordButton: $('record-button'),
   pauseButton: $('pause-button'),
   pauseLabel: $('pause-label'),
   recLabel: $('rec-label'),
-  breakNote: $('stat-break'),
   blind: $('preview-blind'),
   blindToggle: $('blind-toggle'),
-  blindElapsed: $('blind-elapsed'),
+  blindLabel: $('blind-label'),
   blindState: $('blind-state'),
   autoBlindCheck: $('auto-blind-check'),
   autoMiniCheck: $('auto-mini-check'),
   miniButton: $('mini-button'),
+  miniLabel: $('mini-label'),
   recordLabel: $('record-label'),
   newButton: $('new-button'),
   discardButton: $('discard-button'),
+  setupList: $('setup-list'),
+  setupLength: $('setup-length'),
+  setupAutoStop: $('setup-auto-stop'),
+  setupAspect: $('setup-aspect'),
+  setupQuality: $('setup-quality'),
+  stats: $('stats'),
   elapsed: $('stat-elapsed'),
   interval: $('stat-interval'),
-  nextLabel: $('stat-next-label'),
   next: $('stat-next'),
   frames: $('stat-frames'),
   missed: $('stat-missed'),
+  lengthLabel: $('stat-length-label'),
+  lengthValue: $('stat-length'),
+  lengthNote: $('stat-length-note'),
+  breakRow: $('stat-break-row'),
+  breakValue: $('stat-break'),
   settingsTitle: $('settings-title'),
   settingsLock: $('settings-lock'),
   cameraSelect: $('camera-select'),
@@ -57,17 +64,15 @@ const el = {
   autoStopSelect: $('auto-stop-select'),
   autoStopTime: $('auto-stop-time'),
   autoStopHelp: $('auto-stop-help'),
-  timerPlaces: [...document.querySelectorAll('input[name="timer-place"]')],
   designs: [...document.querySelectorAll('input[name="design"]')],
-  countdown: $('countdown'),
-  stage: document.querySelector('.stage'),
   settingsToggle: $('settings-toggle'),
+  settingsPane: $('settings-pane'),
+  settingsClose: $('settings-close'),
+  settingsBackdrop: $('settings-backdrop'),
   worldCheck: $('world-check'),
   worldGrowCheck: $('world-grow-check'),
-  worldCardOff: $('world-card-off'),
   helpButton: $('help-button'),
   helpDialog: $('help-dialog'),
-  settingsToggleLabel: $('settings-toggle-label'),
   canvas: $('work-canvas'),
 };
 
@@ -86,9 +91,7 @@ const DEFAULTS = {
   aspect: '16:9',
   autoStop: '',
   autoStopTime: '23:00',
-  timerPlace: 'below',
   design: 'photo',
-  settingsOpen: true,
   previewHidden: false,
   autoBlind: false,
   autoMini: true,
@@ -117,7 +120,7 @@ const recorder = new TimelapseRecorder({
   onWarning: (error) => console.warn('撮影できなかったコマ:', error),
   onAutoStop: () => finishRecording({ auto: true }),
 });
-const countdown = new Countdown();
+const dial = new Dial();
 const worldCard = new WorldCard();
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
@@ -174,7 +177,7 @@ function autoStopAt(now = Date.now()) {
   return at.getTime();
 }
 
-function renderAutoStop(active, paused) {
+function renderAutoStop(active, paused, elapsed) {
   el.autoStopTime.hidden = settings.autoStop !== 'at';
   const s = recorder.session;
   const now = Date.now();
@@ -188,32 +191,44 @@ function renderAutoStop(active, paused) {
       ? '一時停止しても、この時刻に終了します。'
       : '撮影を始めた時点から数えます。一時停止した分だけ後ろにずれます。';
 
-  // 撮影中はタイマーを出し、タブの名前にも残り時間を出す
+  // ダイヤルとタブの名前に、経過時間と残り時間を出す
   const state = paused ? '一時停止中' : '撮影中';
-  if (active && planned) {
-    const total = s.autoStopMode === 'duration' ? s.autoStopTotal : planned - s.startedAt;
-    const remaining = countdown.update({ total, remaining: endAt - now, endAt, paused: frozen });
-    document.title = `残り ${remainingText(remaining)}・${state} | タイムラプス撮影`;
-  } else {
-    countdown.hide();
-    document.title = active ? `${state} | タイムラプス撮影` : 'タイムラプス撮影';
+  if (!active) {
+    dial.showReady({ plannedMs: endAt ? endAt - now : null, endText: endAt ? clockLabel(endAt) : '' });
+    document.title = 'タイムラプス撮影';
+    return;
   }
+  const plan = endAt
+    ? { total: s.autoStopMode === 'duration' ? s.autoStopTotal : planned - s.startedAt, remaining: endAt - now, endText: clockLabel(endAt) }
+    : null;
+  dial.showActive({ elapsed, elapsedText: formatDuration(elapsed), plan, paused });
+  document.title = `${plan ? `残り ${remainingText(plan.remaining)}・` : ''}${state} | タイムラプス撮影`;
 }
 
-// タイマーを「状況の下」か「プレビューの上」に置く
-function placeTimer() {
-  const overlay = settings.timerPlace === 'overlay';
-  const parent = overlay ? el.previewFrame : el.stage;
-  if (el.countdown.parentElement !== parent) parent.append(el.countdown);
-  el.countdown.classList.toggle('countdown-overlay', overlay);
+// ===== 設定の開け閉め（撮影の画面だけ。書き出しの画面では常に横に出ている） =====
+let settingsOpener = null;
+function openSettings(opener, fieldId) {
+  settingsOpener = opener;
+  setSettingsOpen(true);
+  const field = fieldId && $(fieldId);
+  if (field) {
+    field.scrollIntoView({ block: 'center' });
+    field.querySelector('input:checked, input, select')?.focus({ preventScroll: true });
+  } else el.settingsPane.focus();
 }
 
-// 設定欄を右側に折りたたむ
-function applySettingsOpen() {
-  const open = settings.settingsOpen;
-  el.layout.dataset.settings = open ? 'open' : 'closed';
+function closeSettings() {
+  if (!('open' in el.settingsPane.dataset)) return;
+  setSettingsOpen(false);
+  settingsOpener?.focus();
+}
+
+function setSettingsOpen(open) {
+  el.settingsPane.toggleAttribute('data-open', open);
+  el.settingsBackdrop.hidden = !open;
   el.settingsToggle.setAttribute('aria-expanded', String(open));
-  el.settingsToggleLabel.textContent = open ? '設定を隠す' : '設定を表示';
+  // 後ろの画面には触れないようにする
+  for (const node of [document.querySelector('.app-header'), $('dial'), document.querySelector('.stage')]) node.inert = open;
 }
 
 // ===== 画面の更新 =====
@@ -230,39 +245,35 @@ function render() {
   const elapsed = s ? activeElapsed(s, end) : 0;
   const breakMs = s ? end - s.startedAt - elapsed : 0;
 
+  // 設定を開いたまま自動で終了したら、書き出しの画面に切り替える前に閉じる
+  if (reviewing) closeSettings();
   el.layout.dataset.mode = reviewing ? 'review' : 'record';
+  el.settingsToggle.hidden = reviewing;
   el.settingsTitle.textContent = reviewing ? '書き出しの設定' : '撮影の設定';
   if (reviewing) el.previewFrame.style.aspectRatio = `${s.width} / ${s.height}`;
   else fitPreviewToVideo();
 
   // 撮影ボタン
   el.recordLabel.textContent = active ? '撮影を終了' : '撮影を開始';
-  el.recordButton.classList.toggle('btn-filled', !active);
-  el.recordButton.classList.toggle('btn-stop', active);
   el.recordButton.disabled = !active && !stream;
   el.pauseButton.hidden = !active;
   el.miniButton.hidden = !active || !MiniWindow.supported;
   const miniText = mini.isOpen ? 'ミニ表示を閉じる' : 'ミニ表示を開く（ほかのタブの上に浮かぶ小さな窓。開いている間は、別のタブでも撮影が続きます）';
-  el.miniButton.setAttribute('aria-pressed', String(mini.isOpen));
-  el.miniButton.setAttribute('aria-label', mini.isOpen ? 'ミニ表示を閉じる' : 'ミニ表示を開く');
+  el.miniLabel.textContent = mini.isOpen ? 'ミニを閉じる' : 'ミニ表示';
   el.miniButton.title = miniText;
   mini.update({ recording, paused, elapsed: formatDuration(elapsed), frames: count, missed: s?.missed ?? 0, blind: settings.previewHidden });
   el.pauseLabel.textContent = paused ? '再開' : '一時停止';
   el.pauseButton.classList.toggle('is-paused', paused);
-  el.recChip.hidden = !active;
-  el.recChip.classList.toggle('chip-rec', recording);
-  el.recChip.classList.toggle('chip-paused', paused);
+  el.title.hidden = active;
+  el.recStatus.hidden = !active;
+  el.recStatus.dataset.paused = String(paused);
   el.recLabel.textContent = paused ? '一時停止中' : '撮影中';
-  el.recElapsed.textContent = formatDuration(elapsed);
 
-  // プレビューを隠しているときは、経過時間と状態だけを出す
+  // 映像を隠しているときは、状態だけを出す
   const hidden = settings.previewHidden;
   el.blind.hidden = !hidden;
-  el.blindToggle.setAttribute('aria-pressed', String(hidden));
-  el.blindToggle.setAttribute('aria-label', hidden ? 'プレビューを表示' : 'プレビューを隠す');
-  el.blindToggle.title = hidden ? 'プレビューを表示' : 'プレビューを隠す';
-  el.blindElapsed.textContent = formatDuration(elapsed);
-  el.blindState.textContent = recording ? '撮影中・撮影は続いています' : paused ? '一時停止中' : stream ? '撮影の準備ができています' : 'カメラが起動していません';
+  el.blindLabel.textContent = hidden ? '映像を出す' : '隠す';
+  el.blindState.textContent = recording ? '撮影は続いています' : paused ? '一時停止中' : stream ? '撮影の準備ができています' : 'カメラが起動していません';
 
   // 設定は撮影中・書き出し中は変えられない
   const locked = active || review.exporting;
@@ -273,27 +284,37 @@ function render() {
   for (const radio of el.designs) radio.disabled = review.exporting;
   el.newButton.disabled = review.exporting;
   el.discardButton.disabled = review.exporting;
-  renderAutoStop(active, paused);
+  renderAutoStop(active, paused, elapsed);
+
+  // 撮影前は設定、撮影中と撮影後は状況を並べる
+  el.setupList.hidden = active || reviewing;
+  el.stats.hidden = !s;
+  el.setupLength.textContent = `${settings.length}秒`;
+  el.setupAutoStop.textContent = settings.autoStop === 'at' ? settings.autoStopTime : settings.autoStop ? el.autoStopSelect.selectedOptions[0].textContent : 'しない';
+  el.setupAspect.textContent = settings.aspect;
+  el.setupQuality.textContent = el.qualitySelect.selectedOptions[0]?.textContent.replace(/（.*/, '') ?? '';
 
   // 今止めたときの長さ
   const targetSeconds = active ? s.outputSeconds : settings.length;
-  const nowSeconds = Math.min(count, targetSeconds * OUTPUT_FPS) / OUTPUT_FPS;
-  el.meterNow.textContent = Math.floor(nowSeconds);
-  el.meterTarget.textContent = targetSeconds;
-  el.lengthProgress.value = nowSeconds / targetSeconds;
+  const nowSeconds = Math.floor(Math.min(count, targetSeconds * OUTPUT_FPS) / OUTPUT_FPS);
+  if (reviewing) {
+    el.lengthLabel.textContent = '完成する動画';
+    el.lengthValue.textContent = `${Math.round(exportSeconds(s, settings.length, review.options()).total)}秒`;
+  } else {
+    el.lengthLabel.textContent = '今止めると';
+    el.lengthValue.textContent = `${nowSeconds}秒の動画`;
+  }
+  el.lengthNote.hidden = !active || nowSeconds >= targetSeconds;
+  el.lengthNote.textContent = `設定した長さは ${targetSeconds}秒`;
 
   // 状況
   el.elapsed.textContent = formatDuration(elapsed);
-  el.breakNote.hidden = breakMs < 1000;
-  el.breakNote.textContent = `休憩 ${formatDuration(breakMs)}（含めない）`;
-  el.interval.textContent = formatInterval(s?.intervalMs ?? DEBUG_INTERVAL ?? INITIAL_INTERVAL_MS);
-  if (reviewing) {
-    el.nextLabel.textContent = '完成する動画';
-    el.next.textContent = `${Math.round(exportSeconds(s, settings.length, review.options()).total)}秒`;
-  } else {
-    el.nextLabel.textContent = '次に間隔が広がるまで';
-    el.next.textContent = recording ? formatRemaining(Math.max(0, s.targetFrames * 2 - count) * s.intervalMs) : paused ? '一時停止中' : '—';
-  }
+  el.breakRow.hidden = breakMs < 1000;
+  el.breakValue.textContent = formatDuration(breakMs);
+  const intervalMs = s?.intervalMs ?? DEBUG_INTERVAL ?? INITIAL_INTERVAL_MS;
+  el.interval.textContent = formatInterval(intervalMs);
+  el.next.hidden = !recording;
+  if (recording) el.next.textContent = `${formatRemaining(Math.max(0, s.targetFrames * 2 - count) * intervalMs)}で ${formatInterval(intervalMs * 2)}に広がります`;
   el.frames.textContent = count.toLocaleString('ja-JP');
   el.missed.hidden = !s?.missed;
   if (s?.missed) {
@@ -305,8 +326,7 @@ function render() {
   if (reviewing) review.update(s);
   // 「撮影した時間で島を育てる」がオフなら、撮影していても島には数えない
   const counting = recording && settings.worldGrow;
-  worldCard.update(counting);
-  el.worldCardOff.hidden = settings.worldGrow;
+  worldCard.update(counting, { off: !settings.worldGrow });
   // ダッシュボードにも、島に数えた撮影の時間を送る（連携キーを入れているときだけ）
   dashboardSync.trackRecording(counting, recordingNote());
   // ワールドページの集中タイマーと二重に数えないよう、島に数えている撮影中であることを知らせる
@@ -617,15 +637,7 @@ el.autoStopSelect.addEventListener('change', () => {
 for (const radio of el.designs) {
   radio.addEventListener('change', () => {
     settings.design = radio.value;
-    countdown.setDesign(settings.design);
     review.optionsChanged();
-  });
-}
-for (const radio of el.timerPlaces) {
-  radio.addEventListener('change', () => {
-    settings.timerPlace = radio.value;
-    saveSettings();
-    placeTimer();
   });
 }
 el.worldGrowCheck.addEventListener('change', () => {
@@ -646,11 +658,14 @@ el.helpDialog.addEventListener('click', (event) => {
   const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
   if (!inside) el.helpDialog.close();
 });
-el.settingsToggle.addEventListener('click', () => {
-  settings.settingsOpen = !settings.settingsOpen;
-  saveSettings();
-  applySettingsOpen();
+el.settingsToggle.addEventListener('click', () => openSettings(el.settingsToggle));
+el.setupList.addEventListener('click', (event) => {
+  const row = event.target.closest('.fact');
+  if (row) openSettings(row, row.dataset.field);
 });
+el.settingsClose.addEventListener('click', closeSettings);
+el.settingsBackdrop.addEventListener('click', closeSettings);
+el.settingsPane.addEventListener('keydown', (event) => event.key === 'Escape' && closeSettings());
 el.autoStopTime.addEventListener('change', () => {
   settings.autoStopTime = el.autoStopTime.value || DEFAULTS.autoStopTime;
   saveSettings();
@@ -752,13 +767,8 @@ async function init() {
   el.autoBlindCheck.checked = settings.autoBlind;
   el.autoMiniCheck.checked = settings.autoMini;
   el.autoMiniCheck.closest('label').hidden = !MiniWindow.supported;
-  if (!['below', 'overlay'].includes(settings.timerPlace)) settings.timerPlace = DEFAULTS.timerPlace;
-  for (const radio of el.timerPlaces) radio.checked = radio.value === settings.timerPlace;
   if (!DESIGN_NAMES.includes(settings.design)) settings.design = DEFAULTS.design;
   for (const radio of el.designs) radio.checked = radio.value === settings.design;
-  countdown.setDesign(settings.design);
-  placeTimer();
-  applySettingsOpen();
   el.worldCheck.checked = settings.world;
   el.worldGrowCheck.checked = settings.worldGrow;
   worldCard.setEnabled(settings.world);

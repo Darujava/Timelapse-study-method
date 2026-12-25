@@ -315,6 +315,31 @@ export function people(list, { s = 1, hats = false } = {}) {
   return g;
 }
 
+// ---- ラクダ ----
+// +x を向く。rider：人を乗せるときの、くらの色。lying：座っている
+export function camel(x, y, z, turn, rider, lying = false) {
+  const g = place(group(), x, y - (lying ? 0.13 : 0), z, turn);
+  const fur = mat('#b98f5f', { surface: 'thatch' });
+  const part = (sx, sy, sz, px, py, pz) => {
+    const m = mesh(new THREE.SphereGeometry(1, 12, 9), fur, px, py, pz);
+    m.scale.set(sx, sy, sz);
+    g.add(m);
+    return m;
+  };
+  part(0.17, 0.085, 0.075, 0, 0.29, 0);
+  part(0.075, 0.075, 0.05, 0.0, 0.365, 0);
+  const neck = [[0.13, 0.29], [0.21, 0.28], [0.26, 0.35], [0.27, 0.45]];
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(neck.map(([a, b]) => new THREE.Vector3(a, b, 0))), 12, 0.028, 8), fur));
+  part(0.055, 0.028, 0.025, 0.305, 0.46, 0);
+  if (!lying) for (const [a, b] of [[0.12, 0.035], [0.12, -0.035], [-0.12, 0.035], [-0.12, -0.035]]) g.add(mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.27, 7), fur, a, 0.135, b));
+  const cloth = mesh(new THREE.CylinderGeometry(0.083, 0.095, 0.15, 14, 1, true, -1.9, 3.8), mat(rider ?? '#a3352c', { side: THREE.DoubleSide }), -0.01, 0.31, 0);
+  cloth.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  cloth.rotation.order = 'YXZ';
+  g.add(box(0.13, 0.02, 0.17, mat(rider ?? '#a3352c'), 0, 0.4, 0), box(0.12, 0.1, 0.02, mat('#d9a441'), 0, 0.3, 0.082), box(0.12, 0.1, 0.02, mat('#d9a441'), 0, 0.3, -0.082));
+  if (rider) g.add(people([[0, 0.4, 0, '#ece4d3']], { s: 1.05 }));
+  return g;
+}
+
 // ---- 花火 ----
 // 夜だけ上がる花火。spots：[x, y, z, 色]。tick で burst(花火, time, 夜か) を呼ぶ
 export function fireworks(spots) {

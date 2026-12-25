@@ -1,56 +1,161 @@
 /* 撮影ページ：ダイヤルが主役の画面。部品の中に生の色を書かず、ここのトークンを使う */
 
-/* ===== この画面の色（淡い緑の面・深い緑の文字・朱色の目盛り） ===== */
-:root {
-  --md-primary: #0f2b27;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #b3cbc1;
-  --md-on-primary-container: #0f2b27;
-  --md-secondary-container: #b7cdc4;
-  --md-on-secondary-container: #0f2b27;
-  --md-tertiary-container: #f3d9c4;
-  --md-on-tertiary-container: #4a1c06;
-  --md-surface: #cfdcd6;
-  --md-on-surface: #0f2b27;
-  --md-on-surface-variant: #35514b;
-  --md-surface-container-lowest: #f4f8f6;
-  --md-surface-container-low: #d6e2dc;
-  --md-surface-container: #dde7e2;
-  --md-surface-container-high: #e4ece8;
-  --md-surface-container-highest: #bccfc7;
-  --md-outline: #55716a;
-  --md-outline-variant: #a5bab2;
-
-  --dial-on: #c9430f;
-  --dial-off: #8ea59d;
-  --preview-tool: rgb(15 43 39 / 0.85);
-  --font-dial: "TL Barlow", var(--font-sans);
+/* ===== この画面の色（時刻に合わせた空の色） =====
+   html の data-sky（morning / day / evening / night）で切り替える。朝と昼は明るい面に濃い文字、
+   夕と夜は暗い面に明るい文字。端末のライト／ダークの設定には合わせない。 */
+@property --sky-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5ea9e6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --md-primary: #d5e5de;
-    --md-on-primary: #0f2b27;
-    --md-primary-container: #2b4a43;
-    --md-on-primary-container: #d5e5de;
-    --md-secondary-container: #2b4640;
-    --md-on-secondary-container: #d5e5de;
-    --md-tertiary-container: #5a2b12;
-    --md-on-tertiary-container: #ffdcc6;
-    --md-surface: #0d1c19;
-    --md-on-surface: #e0ebe6;
-    --md-on-surface-variant: #a9bfb7;
-    --md-surface-container-lowest: #081310;
-    --md-surface-container-low: #122420;
-    --md-surface-container: #162a26;
-    --md-surface-container-high: #1c322d;
-    --md-surface-container-highest: #243c36;
-    --md-outline: #7f968e;
-    --md-outline-variant: #38504a;
+@property --sky-middle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #a5d3f2;
+}
 
-    --dial-on: #ff8a4f;
-    --dial-off: #3f5852;
-  }
+@property --sky-bottom {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #dff0f7;
+}
+
+/* 朝と昼に共通 */
+:root {
+  color-scheme: light;
+  --md-on-primary: #ffffff;
+  --md-tertiary-container: #ffe3c2;
+  --md-on-tertiary-container: #4a1c06;
+  --md-error: #a01212;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #7a0007;
+  --preview-tool: rgb(12 20 38 / 0.82);
+  --font-dial: "TL Barlow", var(--font-sans);
+  /* 時間帯が変わるときは、ゆっくり移り変わる */
+  transition:
+    --sky-top 3s var(--ease-linear),
+    --sky-middle 3s var(--ease-linear),
+    --sky-bottom 3s var(--ease-linear);
+}
+
+:root,
+:root[data-sky="day"] {
+  --sky-top: #5ea9e6;
+  --sky-middle: #a5d3f2;
+  --sky-bottom: #dff0f7;
+  --md-primary: #0b2c4d;
+  --md-primary-container: #cfe6f7;
+  --md-on-primary-container: #0b2c4d;
+  --md-secondary-container: #b9dcf3;
+  --md-on-secondary-container: #0b2c4d;
+  --md-on-surface: #0b2c4d;
+  --md-on-surface-variant: #1a3c60;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #eef7fc;
+  --md-surface-container: #e6f3fa;
+  --md-surface-container-high: #eef7fc;
+  --md-surface-container-highest: #c3e1f4;
+  --md-outline: #4a6d8f;
+  --md-outline-variant: #7fb0d6;
+  --dial-on: #8f2a04;
+  --dial-off: #4f86b4;
+}
+
+:root[data-sky="morning"] {
+  --sky-top: #9cc3e6;
+  --sky-middle: #d9dde4;
+  --sky-bottom: #fbd9b8;
+  --md-primary: #1c2b45;
+  --md-primary-container: #dbe5f2;
+  --md-on-primary-container: #1c2b45;
+  --md-secondary-container: #f6dcc3;
+  --md-on-secondary-container: #1c2b45;
+  --md-on-surface: #1c2b45;
+  --md-on-surface-variant: #3a4a66;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #faf5f0;
+  --md-surface-container: #f6f0ea;
+  --md-surface-container-high: #faf5f0;
+  --md-surface-container-highest: #e6ebf2;
+  --md-outline: #5f6f8a;
+  --md-outline-variant: #a9adb8;
+  --dial-on: #b8420f;
+  --dial-off: #6f86a3;
+}
+
+/* 夕と夜に共通 */
+:root:is([data-sky="evening"], [data-sky="night"]) {
+  color-scheme: dark;
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #8c1018;
+  --md-on-error-container: #ffdad6;
+  --md-tertiary-container: #5b3a12;
+  --md-on-tertiary-container: #ffe2b8;
+  --dial-on: #ffd27a;
+}
+
+:root[data-sky="evening"] {
+  --sky-top: #2c2f63;
+  --sky-middle: #743a68;
+  --sky-bottom: #a8452f;
+  --md-primary: #fff4e6;
+  --md-on-primary: #3a1c38;
+  --md-primary-container: #5a3464;
+  --md-on-primary-container: #fff4e6;
+  --md-secondary-container: #63406e;
+  --md-on-secondary-container: #fff4e6;
+  --md-on-surface: #fff4e6;
+  --md-on-surface-variant: #f8e8e2;
+  --md-surface-container-lowest: #2a1a35;
+  --md-surface-container-low: #3a2547;
+  --md-surface-container: #3a2547;
+  --md-surface-container-high: #432b50;
+  --md-surface-container-highest: #54365f;
+  --md-outline: #b79bb8;
+  --md-outline-variant: #a07892;
+  --dial-off: #a98bb0;
+}
+
+:root[data-sky="night"] {
+  --sky-top: #050a1c;
+  --sky-middle: #0f1d42;
+  --sky-bottom: #22386b;
+  --md-primary: #e8eefc;
+  --md-on-primary: #0a1430;
+  --md-primary-container: #243766;
+  --md-on-primary-container: #e8eefc;
+  --md-secondary-container: #2a3d6e;
+  --md-on-secondary-container: #e8eefc;
+  --md-on-surface: #e8eefc;
+  --md-on-surface-variant: #b6c3e2;
+  --md-surface-container-lowest: #070d20;
+  --md-surface-container-low: #111c3a;
+  --md-surface-container: #111c3a;
+  --md-surface-container-high: #182548;
+  --md-surface-container-highest: #1c2b54;
+  --md-outline: #7d8db8;
+  --md-outline-variant: #3f5080;
+  --dial-off: #44588a;
+}
+
+html {
+  background: var(--sky-top);
+}
+
+body {
+  background: transparent;
+}
+
+/* 送っても空が動かないよう、画面に固定した面に描く */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--sky-top), var(--sky-middle) 52%, var(--sky-bottom));
 }
 
 /* ===== ヘッダー ===== */
@@ -443,6 +548,11 @@
   grid-column: 1 / -1;
   height: 4px;
   margin-top: var(--space-2);
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.fact-world progress::-webkit-progress-bar {
+  background: transparent;
 }
 
 .world-card-news {

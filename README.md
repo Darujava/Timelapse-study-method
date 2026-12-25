@@ -109,7 +109,7 @@ python3 tools/stamp_version.py
 | `css/tokens.css` | デザインのトークン（Material 3 の色・文字・角丸・動き、ライト／ダーク対応） |
 | `css/controls.css` | 入力欄とボタン |
 | `css/style.css` | 撮影ページと Terra で共通の部品 |
-| `css/capture.css` | 撮影ページの色とレイアウト |
+| `css/capture.css` | 撮影ページの色（朝5時・昼9時・夕16時・夜19時で変わる空）とレイアウト |
 | `js/app.js` | 撮影画面の操作、カメラ、設定、自動終了 |
 | `js/review.js` | 撮影後の画面（完成イメージ、書き出し、保存、書き出しの設定） |
 | `js/mini.js` | ミニ表示（ほかのタブの上に浮かぶ小さな窓） |

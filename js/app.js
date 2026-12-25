@@ -18,7 +18,6 @@ const el = {
   video: $('preview'),
   previewEmpty: $('preview-empty'),
   previewEmptyText: $('preview-empty-text'),
-  cameraStartButton: $('camera-start-button'),
   title: $('app-title'),
   recStatus: $('rec-status'),
   recordButton: $('record-button'),
@@ -125,6 +124,8 @@ const worldCard = new WorldCard();
 const review = new Review({ store, recorder, banners, settings, saveSettings, onChange: render });
 
 let stream = null;
+let startingCamera = false; // カメラの許可や起動を待っている間
+let cameraSupported = true;
 let wakeLock = null;
 let reconnectTimer = null;
 let missedWhenHidden = 0;
@@ -254,8 +255,9 @@ function render() {
   else fitPreviewToVideo();
 
   // 撮影ボタン
-  el.recordLabel.textContent = active ? '撮影を終了' : '撮影を開始';
-  el.recordButton.disabled = !active && !stream;
+  // カメラが動いていないときは、同じボタンでまずカメラを起動する
+  el.recordLabel.textContent = active ? '撮影を終了' : stream ? '撮影を開始' : startingCamera ? 'カメラを起動しています…' : 'カメラを起動';
+  el.recordButton.disabled = !active && !stream && (startingCamera || !cameraSupported);
   el.pauseButton.hidden = !active;
   el.miniButton.hidden = !active || !MiniWindow.supported;
   const miniText = mini.isOpen ? 'ミニ表示を閉じる' : 'ミニ表示を開く（ほかのタブの上に浮かぶ小さな窓。開いている間は、別のタブでも撮影が続きます）';
@@ -269,11 +271,11 @@ function render() {
   el.recStatus.dataset.paused = String(paused);
   el.recLabel.textContent = paused ? '一時停止中' : '撮影中';
 
-  // 映像を隠しているときは、状態だけを出す
-  const hidden = settings.previewHidden;
+  // 映像を隠しているときは、状態だけを出す（カメラが動いていないときは、隠すものがないので案内を見せる）
+  const hidden = settings.previewHidden && el.previewEmpty.hidden;
   el.blind.hidden = !hidden;
   el.blindLabel.textContent = hidden ? '映像を出す' : '隠す';
-  el.blindState.textContent = recording ? '撮影は続いています' : paused ? '一時停止中' : stream ? '撮影の準備ができています' : 'カメラが起動していません';
+  el.blindState.textContent = recording ? '撮影は続いています' : paused ? '一時停止中' : '撮影の準備ができています';
 
   // 設定は撮影中・書き出し中は変えられない
   const locked = active || review.exporting;
@@ -400,6 +402,8 @@ async function startCamera({ silent = false } = {}) {
   // 撮影用に複製したトラックも閉じる。開いたままだと、カメラが前の大きさ・縦横比のまま固定される
   stream?.getTracks().forEach((t) => t.stop());
   recorder.setTrack(null);
+  startingCamera = true;
+  if (!stream) render();
   try {
     // 縦横比はカメラに「できれば」で頼む。合わない映像が来たら、撮るときに中央を切り取る
     stream = await navigator.mediaDevices.getUserMedia({
@@ -413,6 +417,8 @@ async function startCamera({ silent = false } = {}) {
     });
   } catch (error) {
     stream = null;
+    startingCamera = false;
+    el.previewEmpty.hidden = false;
     if (!silent) {
       banners.show('camera', {
         kind: 'warning',
@@ -422,6 +428,7 @@ async function startCamera({ silent = false } = {}) {
     render();
     return false;
   }
+  startingCamera = false;
   banners.remove('camera');
   const track = stream.getVideoTracks()[0];
   track.addEventListener('ended', onTrackEnded);
@@ -450,12 +457,10 @@ function onTrackEnded() {
   if (!recorder.active) {
     stream = null;
     el.previewEmptyText.textContent = 'カメラが切れました';
-    el.cameraStartButton.hidden = false;
     render();
     return;
   }
   el.previewEmptyText.textContent = 'カメラが切れました。つながり直すのを待っています…';
-  el.cameraStartButton.hidden = true;
   banners.show('reconnect', {
     kind: 'warning',
     dismissible: false,
@@ -674,8 +679,7 @@ el.autoStopTime.addEventListener('change', () => {
 
 el.video.addEventListener('loadedmetadata', fitPreviewToVideo);
 el.video.addEventListener('resize', fitPreviewToVideo);
-el.cameraStartButton.addEventListener('click', () => startCamera());
-el.recordButton.addEventListener('click', toggleRecording);
+el.recordButton.addEventListener('click', () => (recorder.active || stream ? toggleRecording() : startCamera()));
 el.pauseButton.addEventListener('click', togglePause);
 el.blindToggle.addEventListener('click', () => {
   settings.previewHidden = !settings.previewHidden;
@@ -775,7 +779,7 @@ async function init() {
 
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     banners.show('support', { kind: 'warning', dismissible: false, html: '<strong>このページではカメラを使えません。</strong> HTTPS で開くか、最新の Chrome か Safari を使ってください。' });
-    el.cameraStartButton.disabled = true;
+    cameraSupported = false;
   }
   if (!canExport()) {
     banners.show('export-support', { kind: 'warning', html: '<strong>このブラウザは動画の書き出しに対応していません。</strong> 最新の Chrome か Safari を使ってください。' });

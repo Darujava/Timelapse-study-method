@@ -34,6 +34,16 @@ export const LOADERS = {
   victoria: () => import('../world/victoria.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
+  eiffel: () => import('../world/eiffel.js'),
+  bigben: () => import('../world/bigben.js'),
+  colosseum: () => import('../world/colosseum.js'),
+  sagrada: () => import('../world/sagrada.js'),
+  parthenon: () => import('../world/parthenon.js'),
+  montsaintmichel: () => import('../world/montsaintmichel.js'),
+  neuschwanstein: () => import('../world/neuschwanstein.js'),
+  stonehenge: () => import('../world/stonehenge.js'),
+  santorini: () => import('../world/santorini.js'),
+  basil: () => import('../world/basil.js'),
 };
 
 // 島の土台（水槽など、土台を持たないワールド用）

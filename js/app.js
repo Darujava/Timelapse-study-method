@@ -329,7 +329,7 @@ function render() {
   // 「撮影した時間で島を育てる」がオフなら、撮影していても島には数えない
   const counting = recording && settings.worldGrow;
   worldCard.update(counting, { off: !settings.worldGrow });
-  // ダッシュボードにも、島に数えた撮影の時間を送る（連携キーを入れているときだけ）
+  // ダッシュボードにも、島に数えた撮影の時間を送る（連携しているときだけ）
   dashboardSync.trackRecording(counting, recordingNote());
   // ワールドページの集中タイマーと二重に数えないよう、島に数えている撮影中であることを知らせる
   if (counting && now - lastHeartbeat > 5000) {

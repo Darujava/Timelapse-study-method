@@ -10,6 +10,7 @@ import { WORLDS, getWorld, scaledStages, stageInfo, finishMinutes } from '../wor
 import { minutesText, islandName } from '../world/card.js';
 import { saveFile } from '../save.js';
 import * as dashboardSync from '../dashboard-sync.js';
+import * as passkey from '../passkey.js';
 import { startWorldSync, syncInfo, syncNow } from '../world/sync.js';
 import { escapeHtml, fileStamp, createBanners, createConfirm } from '../ui.js';
 
@@ -53,6 +54,9 @@ const el = {
   syncKey: $('sync-key'),
   syncStatus: $('sync-status'),
   syncSave: $('sync-save'),
+  syncPasskey: $('sync-passkey'),
+  syncLogout: $('sync-logout'),
+  syncKeyArea: $('sync-key-area'),
   restoreFile: $('restore-file'),
   focusButton: $('focus-button'),
   focusCard: $('focus-card'),
@@ -593,43 +597,106 @@ el.backupButton.addEventListener('click', async () => {
 });
 
 // ===== ダッシュボードとの連携 =====
+// パスキーでログインしたあと、ダッシュボード側でこの端末がログアウトされたか
+function isLoggedOut() {
+  const { passkey, lastResult } = dashboardSync.getConfig();
+  return passkey && (lastResult?.reason === 'unauthorized' || syncInfo().error === 'unauthorized');
+}
+
 function syncStatusText() {
-  const { key, lastResult } = dashboardSync.getConfig();
+  const { key, passkey: byPasskey, lastResult } = dashboardSync.getConfig();
   if (!key) return 'いまは連携していません。';
   const pending = dashboardSync.pendingCount();
-  const parts = ['連携しています。'];
+  const waiting = pending ? `まだ送っていない記録が ${pending} 件あります。` : '';
+  if (isLoggedOut()) return `この端末はログアウトされています。もう一度ログインしてください。${waiting}`;
+  const parts = [byPasskey ? 'パスキーでログインしています。' : '連携キーで連携しています。パスキーでログインすると、キーは要らなくなります。'];
   if (lastResult && !lastResult.ok) {
     const why = { unauthorized: '連携キーが違うため', network: 'つながらなかったため', offline: 'オフラインのため' }[lastResult.reason] ?? 'エラーのため';
     parts.push(`前回は${why}送れませんでした。`);
   }
-  if (pending) parts.push(`まだ送っていない記録が ${pending} 件あります。`);
+  if (pending) parts.push(waiting);
   const { at, error, devices } = syncInfo();
   if (at) parts.push(`名所の記録は ${new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} にそろえました（${devices}台）。`);
   if (error) parts.push('いまは名所の記録をそろえられていません。つながったときに、自動でやり直します。');
   return parts.join('');
 }
 
+function showSyncDialog() {
+  const { url, key, passkey: byPasskey } = dashboardSync.getConfig();
+  const loggedIn = byPasskey && !isLoggedOut();
+  el.syncUrl.value = url;
+  el.syncKey.value = byPasskey ? '' : key;
+  el.syncKeyArea.open = false;
+  el.syncKeyArea.hidden = loggedIn;
+  el.syncPasskey.hidden = loggedIn || !passkey.isSupported();
+  el.syncLogout.hidden = !key;
+  el.syncStatus.textContent = syncStatusText();
+  if (!el.syncPasskey.hidden) passkey.prepare(url);
+}
+
 el.syncButton.addEventListener('click', () => {
   setMenu(false);
-  const { url, key } = dashboardSync.getConfig();
-  el.syncUrl.value = url;
-  el.syncKey.value = key;
-  el.syncStatus.textContent = syncStatusText();
+  showSyncDialog();
   el.syncDialog.showModal();
+});
+
+// 入力したダッシュボードのアドレス。使えない形なら伝えて null を返す
+function readSyncUrl() {
+  const url = el.syncUrl.value.trim().replace(/\/+$/, '') || dashboardSync.DEFAULT_URL;
+  if (/^https:\/\/[^/\s]+/.test(url)) return url;
+  el.syncStatus.textContent = 'アドレスは https:// で始めてください。';
+  return null;
+}
+
+async function connectDashboard(config) {
+  dashboardSync.setConfig(config);
+  el.syncDialog.close();
+  const [result, synced] = await Promise.all([dashboardSync.flush(), syncNow()]);
+  const sent = result?.sent ? ` たまっていた ${result.sent} 件を送りました。` : ' これからの記録を送ります。';
+  const shared = synced ? '名所の記録も、連携した端末どうしでそろえます。' : '名所の記録は、まだそろえられていません。あとで自動でやり直します。';
+  banners.show('sync', { kind: synced ? 'success' : 'warning', html: `<strong>ダッシュボードと連携しました。</strong>${sent}${shared}` });
+}
+
+el.syncPasskey.addEventListener('click', async () => {
+  const url = readSyncUrl();
+  if (!url) return;
+  el.syncPasskey.disabled = true;
+  el.syncStatus.textContent = '確かめています…';
+  try {
+    const token = await passkey.login(url);
+    if (token) {
+      await connectDashboard({ url, key: token, passkey: true });
+    } else {
+      el.syncStatus.textContent = 'ログインをやめました。';
+      passkey.prepare(url);
+    }
+  } catch (error) {
+    el.syncStatus.textContent = error.message;
+    passkey.prepare(url);
+  } finally {
+    el.syncPasskey.disabled = false;
+  }
+});
+
+el.syncLogout.addEventListener('click', async () => {
+  const { url, key, passkey: byPasskey } = dashboardSync.getConfig();
+  el.syncLogout.disabled = true;
+  // つながらなくても、この端末からはトークンを消す
+  const revoked = !byPasskey || isLoggedOut() || await passkey.logout(url, key).then(() => true, () => false);
+  el.syncLogout.disabled = false;
+  dashboardSync.setConfig({ url, key: '' });
+  el.syncDialog.close();
+  const rest = revoked ? '' : 'ダッシュボードにはつながらなかったので、「ログイン中の端末」の一覧には残っています。';
+  banners.show('sync', { kind: revoked ? undefined : 'warning', html: `ダッシュボードとの連携をやめました。${rest}` });
 });
 
 el.syncSave.addEventListener('click', async (event) => {
   event.preventDefault();
-  const url = el.syncUrl.value.trim();
+  const url = readSyncUrl();
+  if (!url) return;
   const key = el.syncKey.value.trim();
-  if (url && !/^https:\/\/[^/\s]+/.test(url)) {
-    el.syncStatus.textContent = 'アドレスは https:// で始めてください。';
-    return;
-  }
   if (!key) {
-    dashboardSync.setConfig({ url, key: '' });
-    el.syncDialog.close();
-    banners.show('sync', { html: 'ダッシュボードとの連携をやめました。' });
+    el.syncStatus.textContent = '連携キーを入力してください。';
     return;
   }
   el.syncSave.disabled = true;
@@ -640,12 +707,7 @@ el.syncSave.addEventListener('click', async (event) => {
     el.syncStatus.textContent = test.message;
     return;
   }
-  dashboardSync.setConfig({ url, key });
-  el.syncDialog.close();
-  const [result, synced] = await Promise.all([dashboardSync.flush(), syncNow()]);
-  const sent = result?.sent ? ` たまっていた ${result.sent} 件を送りました。` : ' これからの記録を送ります。';
-  const shared = synced ? '名所の記録も、同じ連携キーを入れた端末どうしでそろえます。' : '名所の記録は、まだそろえられていません。あとで自動でやり直します。';
-  banners.show('sync', { kind: synced ? 'success' : 'warning', html: `<strong>ダッシュボードと連携しました。</strong>${sent}${shared}` });
+  await connectDashboard({ url, key });
 });
 
 dashboardSync.startAutoFlush();
@@ -818,7 +880,7 @@ el.focusDialog.addEventListener('close', async () => {
     progress.previewMs = 0;
     progress.addMs(ms);
     syncNow();
-    // ダッシュボードにも送る（連携キーを入れているときだけ）
+    // ダッシュボードにも送る（連携しているときだけ）
     const world = island ? getWorld(island.world) : null;
     dashboardSync.addSession({ start: focus.state.startedAt ?? Date.now() - ms, end: Date.now(), ms, note: world ? `集中タイマー · ${world.name}` : '集中タイマー', kind: 'f' });
     focus.reset();

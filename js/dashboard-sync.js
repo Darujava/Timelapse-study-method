@@ -1,7 +1,8 @@
 // ダッシュボード（daru.click）に勉強の記録を送る
 //
-// ・このサイトにはログインがないので、ダッシュボードで決めた「連携キー」を
-//   このブラウザに保存しておき、送るときに Authorization: Bearer で付ける
+// ・パスキーでログインすると受け取る、この端末用のトークンをこのブラウザに保存しておき、
+//   送るときに Authorization: Bearer で付ける（js/passkey.js）。
+//   前からの「連携キー」も、全端末がパスキーに移るまでは同じ場所に入れて使える
 // ・島に数えた時間と同じものを送る（撮影は「撮影した時間で島を育てる」がオンのときだけ、
 //   集中タイマーは「記録する」を選んだときだけ）。二重に数えないため
 // ・撮影は、数えている間を1つの区切りとして記録する（一時停止・スリープで区切りが分かれる）
@@ -10,7 +11,7 @@
 const CONFIG_KEY = 'timelapse-dashboard-sync';
 const QUEUE_KEY = 'timelapse-dashboard-queue';
 const CURRENT_KEY = 'timelapse-dashboard-current';
-const DEFAULT_URL = 'https://daru.click';
+export const DEFAULT_URL = 'https://daru.click';
 const MIN_MS = 60_000; // 1分未満は送らない
 const STEP_MAX_MS = 60_000; // 1回の間隔で数えるのは最大1分（島の数え方と同じ）
 const GAP_MS = 10 * 60_000; // これより長く途切れたら（スリープなど）、区切りを分ける
@@ -32,12 +33,13 @@ function uid(prefix) {
 
 export function getConfig() {
   const c = readJson(CONFIG_KEY, {});
-  return { url: typeof c.url === 'string' && c.url ? c.url : DEFAULT_URL, key: typeof c.key === 'string' ? c.key : '', lastResult: c.lastResult ?? null };
+  return { url: typeof c.url === 'string' && c.url ? c.url : DEFAULT_URL, key: typeof c.key === 'string' ? c.key : '', passkey: c.passkey === true, lastResult: c.lastResult ?? null };
 }
 
-export function setConfig({ url, key }) {
+// key は連携キーか、パスキーでログインしたとき（passkey: true）はこの端末用のトークン
+export function setConfig({ url, key, passkey = false }) {
   const prev = getConfig();
-  localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...prev, url: (url || DEFAULT_URL).replace(/\/+$/, ''), key: key.trim(), lastResult: null }));
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...prev, url: (url || DEFAULT_URL).replace(/\/+$/, ''), key: key.trim(), passkey, lastResult: null }));
 }
 
 function setLastResult(lastResult) {
@@ -59,7 +61,7 @@ function enqueue(session) {
   localStorage.setItem(QUEUE_KEY, JSON.stringify(queue.slice(-MAX_QUEUE)));
 }
 
-// 1回分の記録をためる（連携キーがなければ何もしない）
+// 1回分の記録をためる（連携していなければ何もしない）
 export function addSession({ start, end, ms, note, kind = 'f' }) {
   if (!isEnabled() || !(ms >= MIN_MS)) return;
   enqueue({

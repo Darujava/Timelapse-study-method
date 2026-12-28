@@ -384,7 +384,7 @@ function renderList() {
   const cards = progress.islands
     .map((island) => {
       const state = island.id === progress.data.active && !isComplete(island) ? 'active' : '';
-      return `<button type="button" class="wp-card" data-state="${state}" data-id="${island.id}">${escapeHtml(islandName(progress.islands, island))}<small>${escapeHtml(islandStatus(island))}・${minutesText(progress.minutesOf(island))}</small></button>`;
+      return `<button type="button" class="wp-card" data-state="${state}" data-id="${escapeHtml(island.id)}">${escapeHtml(islandName(progress.islands, island))}<small>${escapeHtml(islandStatus(island))}・${minutesText(progress.minutesOf(island))}</small></button>`;
     })
     .join('');
   el.sheetBody.innerHTML = `${tabs('list')}<div class="wp-cards">${cards}</div>`;

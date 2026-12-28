@@ -11,6 +11,7 @@ import { WORLDS, UNLOCKS, SPECIALS, getWorld, finishMinutes } from './worlds.js'
 const KEY = 'timelapse-world';
 const SAVE_EVERY_MS = 10_000;
 const BACKUP_APP = 'timelapse-study-method';
+const ID_RE = /^[A-Za-z0-9_#-]{1,64}$/; // 名所の ID の形（ダッシュボード側の確認と同じ）
 
 function uid() {
   return `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -238,6 +239,7 @@ export class WorldProgress {
     const data = migrate(json.data);
     for (const island of data.islands) {
       if (!Number.isFinite(island.totalMs) || island.totalMs < 0) throw new Error('ファイルの中身が壊れています');
+      if (typeof island.id !== 'string' || !ID_RE.test(island.id)) throw new Error('ファイルの中身が壊れています');
     }
     if (!Number.isFinite(data.bankMs) || data.bankMs < 0) data.bankMs = 0;
     return data;

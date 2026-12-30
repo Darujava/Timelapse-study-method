@@ -50,13 +50,9 @@ const el = {
   restoreButton: $('restore-button'),
   syncButton: $('sync-button'),
   syncDialog: $('sync-dialog'),
-  syncUrl: $('sync-url'),
-  syncKey: $('sync-key'),
   syncStatus: $('sync-status'),
-  syncSave: $('sync-save'),
   syncPasskey: $('sync-passkey'),
   syncLogout: $('sync-logout'),
-  syncKeyArea: $('sync-key-area'),
   restoreFile: $('restore-file'),
   focusButton: $('focus-button'),
   focusCard: $('focus-card'),
@@ -597,21 +593,18 @@ el.backupButton.addEventListener('click', async () => {
 });
 
 // ===== ダッシュボードとの連携 =====
-// パスキーでログインしたあと、ダッシュボード側でこの端末がログアウトされたか
-function isLoggedOut() {
-  const { passkey, lastResult } = dashboardSync.getConfig();
-  return passkey && (lastResult?.reason === 'unauthorized' || syncInfo().error === 'unauthorized');
-}
+// もう一度ログインしないと送れないか（ダッシュボード側でログアウトされた、または前の連携キーのまま）
+const needsLogin = () => dashboardSync.needsLogin() || (dashboardSync.isEnabled() && syncInfo().error === 'unauthorized');
 
 function syncStatusText() {
-  const { key, passkey: byPasskey, lastResult } = dashboardSync.getConfig();
+  const { key, lastResult } = dashboardSync.getConfig();
   if (!key) return 'いまは連携していません。';
   const pending = dashboardSync.pendingCount();
   const waiting = pending ? `まだ送っていない記録が ${pending} 件あります。` : '';
-  if (isLoggedOut()) return `この端末はログアウトされています。もう一度ログインしてください。${waiting}`;
-  const parts = [byPasskey ? 'パスキーでログインしています。' : '連携キーで連携しています。パスキーでログインすると、キーは要らなくなります。'];
+  if (needsLogin()) return `この端末は、ログインが必要です。記録はこの端末にためておき、ログインすると送ります。${waiting}`;
+  const parts = ['パスキーでログインしています。'];
   if (lastResult && !lastResult.ok) {
-    const why = { unauthorized: '連携キーが違うため', network: 'つながらなかったため', offline: 'オフラインのため' }[lastResult.reason] ?? 'エラーのため';
+    const why = { network: 'つながらなかったため', offline: 'オフラインのため' }[lastResult.reason] ?? 'エラーのため';
     parts.push(`前回は${why}送れませんでした。`);
   }
   if (pending) parts.push(waiting);
@@ -622,30 +615,28 @@ function syncStatusText() {
 }
 
 function showSyncDialog() {
-  const { url, key, passkey: byPasskey } = dashboardSync.getConfig();
-  const loggedIn = byPasskey && !isLoggedOut();
-  el.syncUrl.value = url;
-  el.syncKey.value = byPasskey ? '' : key;
-  el.syncKeyArea.open = false;
-  el.syncKeyArea.hidden = loggedIn;
-  el.syncPasskey.hidden = loggedIn || !passkey.isSupported();
+  const { url, key } = dashboardSync.getConfig();
+  el.syncPasskey.hidden = Boolean(key) && !needsLogin();
+  el.syncPasskey.disabled = !passkey.isSupported();
   el.syncLogout.hidden = !key;
-  el.syncStatus.textContent = syncStatusText();
+  el.syncStatus.textContent = passkey.isSupported() ? syncStatusText() : 'このブラウザは、パスキーに対応していません。';
   if (!el.syncPasskey.hidden) passkey.prepare(url);
+  el.syncDialog.showModal();
 }
 
 el.syncButton.addEventListener('click', () => {
   setMenu(false);
   showSyncDialog();
-  el.syncDialog.showModal();
 });
 
-// 入力したダッシュボードのアドレス。使えない形なら伝えて null を返す
-function readSyncUrl() {
-  const url = el.syncUrl.value.trim().replace(/\/+$/, '') || dashboardSync.DEFAULT_URL;
-  if (/^https:\/\/[^/\s]+/.test(url)) return url;
-  el.syncStatus.textContent = 'アドレスは https:// で始めてください。';
-  return null;
+// ログインが必要なまま気づかずに記録がたまり続けないよう、開いたときに知らせる
+function remindLogin() {
+  if (!needsLogin()) return;
+  banners.show('sync', {
+    kind: 'warning',
+    html: '<strong>ダッシュボードへのログインが必要です。</strong> 記録はこの端末にためてあり、ログインすると送ります。',
+    actions: [{ label: 'ログイン', onClick: showSyncDialog }],
+  });
 }
 
 async function connectDashboard(config) {
@@ -658,14 +649,13 @@ async function connectDashboard(config) {
 }
 
 el.syncPasskey.addEventListener('click', async () => {
-  const url = readSyncUrl();
-  if (!url) return;
+  const { url } = dashboardSync.getConfig();
   el.syncPasskey.disabled = true;
   el.syncStatus.textContent = '確かめています…';
   try {
     const token = await passkey.login(url);
     if (token) {
-      await connectDashboard({ url, key: token, passkey: true });
+      await connectDashboard({ url, key: token });
     } else {
       el.syncStatus.textContent = 'ログインをやめました。';
       passkey.prepare(url);
@@ -679,10 +669,10 @@ el.syncPasskey.addEventListener('click', async () => {
 });
 
 el.syncLogout.addEventListener('click', async () => {
-  const { url, key, passkey: byPasskey } = dashboardSync.getConfig();
+  const { url, key } = dashboardSync.getConfig();
   el.syncLogout.disabled = true;
   // つながらなくても、この端末からはトークンを消す
-  const revoked = !byPasskey || isLoggedOut() || await passkey.logout(url, key).then(() => true, () => false);
+  const revoked = needsLogin() || await passkey.logout(url, key).then(() => true, () => false);
   el.syncLogout.disabled = false;
   dashboardSync.setConfig({ url, key: '' });
   el.syncDialog.close();
@@ -690,26 +680,7 @@ el.syncLogout.addEventListener('click', async () => {
   banners.show('sync', { kind: revoked ? undefined : 'warning', html: `ダッシュボードとの連携をやめました。${rest}` });
 });
 
-el.syncSave.addEventListener('click', async (event) => {
-  event.preventDefault();
-  const url = readSyncUrl();
-  if (!url) return;
-  const key = el.syncKey.value.trim();
-  if (!key) {
-    el.syncStatus.textContent = '連携キーを入力してください。';
-    return;
-  }
-  el.syncSave.disabled = true;
-  el.syncStatus.textContent = '確かめています…';
-  const test = await dashboardSync.testConnection({ url, key });
-  el.syncSave.disabled = false;
-  if (!test.ok) {
-    el.syncStatus.textContent = test.message;
-    return;
-  }
-  await connectDashboard({ url, key });
-});
-
+remindLogin();
 dashboardSync.startAutoFlush();
 startWorldSync(() => {
   progress.reload();

@@ -191,17 +191,6 @@
   margin-top: var(--space-2);
 }
 
-.wp-sync-key {
-  margin-top: var(--space-4);
-}
-
-.wp-sync-key > summary {
-  min-height: 48px;
-  align-content: center;
-  cursor: pointer;
-  font: var(--type-body-medium);
-  color: var(--md-on-surface-variant);
-}
 
 /* ===== 島の名札 ===== */
 .wp-labels {

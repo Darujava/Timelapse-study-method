@@ -1,6 +1,7 @@
 // 材質の質感：ノイズの模様を貼り、色むらと細かな凹凸を付ける。
 // 絵のファイルは使わず、起動時に1枚だけ作ったノイズを全部の材質で使い回す（軽い）
 import * as THREE from '../../vendor/three.js';
+import { detailTexture, foliageTexture, pictureGain } from './foliage.js';
 
 const SIZE = 256;
 
@@ -107,17 +108,20 @@ const AMBIENT_HEAD = '\nuniform vec3 uSkyLight, uGroundLight;';
 const AMBIENT_LIGHT = 'reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(uGroundLight, uSkyLight, inverseTransformDirection(normal, viewMatrix).y * 0.5 + 0.5);';
 
 // 質感の種類。scale：模様の細かさ [x, y, z]、tint：色むら、bump：凹凸、crack：ひび・筋の濃さ
+// fine：近くで見える細かな模様 [種類（r 草・g 土・b 割れ目・a つぶ）, 細かさ, 濃さ, 凹凸]
 const SURFACES = {
   plain: { scale: [0.45, 0.45, 0.45], tint: 0.16, bump: 0, crack: 0 }, // 色むらだけ（軽い）
-  grass: { scale: [0.22, 0.22, 0.22], tint: 0.42, bump: 0.028, crack: 0 },
-  soil: { scale: [0.35, 0.35, 0.35], tint: 0.34, bump: 0.03, crack: 0.2 },
-  rock: { scale: [0.3, 0.42, 0.3], tint: 0.38, bump: 0.075, crack: 0.45 },
-  stone: { scale: [0.7, 0.7, 0.7], tint: 0.28, bump: 0.02, crack: 0.12 },
-  bark: { scale: [1.1, 0.22, 1.1], tint: 0.5, bump: 0.05, crack: 0.6 },
-  wood: { scale: [1.0, 1.0, 1.0], tint: 0.28, bump: 0.01, crack: 0.25 },
-  thatch: { scale: [0.9, 0.9, 0.9], tint: 0.42, bump: 0.012, crack: 0.35 },
-  sand: { scale: [0.6, 0.6, 0.6], tint: 0.12, bump: 0.012, crack: 0 },
-  snow: { scale: [0.3, 0.3, 0.3], tint: 0.05, bump: 0.03, crack: 0 },
+  grass: { scale: [0.22, 0.22, 0.22], tint: 0.42, bump: 0.028, crack: 0, fine: ['r', 0.85, 0.65, 0.01] },
+  soil: { scale: [0.35, 0.35, 0.35], tint: 0.34, bump: 0.03, crack: 0.2, fine: ['g', 0.8, 0.7, 0.01] },
+  rock: { scale: [0.3, 0.42, 0.3], tint: 0.38, bump: 0.075, crack: 0.45, fine: ['b', 0.62, 0.95, 0.022] },
+  stone: { scale: [0.7, 0.7, 0.7], tint: 0.28, bump: 0.02, crack: 0.12, fine: ['a', 0.9, 0.5, 0.006] },
+  bark: { scale: [1.1, 0.22, 1.1], tint: 0.5, bump: 0.05, crack: 0.6, fine: ['b', 1.6, 0.5, 0.008] },
+  wood: { scale: [1.0, 1.0, 1.0], tint: 0.28, bump: 0.01, crack: 0.25, fine: ['a', 1.6, 0.25, 0.002] },
+  thatch: { scale: [0.9, 0.9, 0.9], tint: 0.42, bump: 0.012, crack: 0.35, fine: ['r', 1.6, 0.8, 0.008] },
+  hide: { scale: [0.9, 0.9, 0.9], tint: 0.34, bump: 0.012, crack: 0.25, fine: ['b', 2.4, 0.4, 0.005] },
+  fur: { scale: [0.9, 0.9, 0.9], tint: 0.3, bump: 0.01, crack: 0.15, fine: ['r', 2.2, 0.3, 0.005] },
+  sand: { scale: [0.6, 0.6, 0.6], tint: 0.12, bump: 0.012, crack: 0, fine: ['a', 1.1, 0.22, 0.004] },
+  snow: { scale: [0.3, 0.3, 0.3], tint: 0.05, bump: 0.03, crack: 0, fine: ['a', 1.1, 0.06, 0.002] },
 };
 
 const VERTEX = `
@@ -135,6 +139,21 @@ varying vec3 vSurfNormal;
 uniform sampler2D uNoise;
 uniform vec3 uSurfScale;
 uniform vec3 uSurfParams;
+#ifdef SURF_FULL
+uniform sampler2D uDetail;
+uniform vec4 uFineMask;
+uniform vec3 uFine;
+// 細かな模様は、いちばん正面を向いた1方向からだけ貼る（3方向より軽い）。境目は、むらで崩して目立たなくする。
+// 境目の画素はぼやけた絵を拾うが、どの模様も平均が 0.5 なので、線にはならない
+void surfFine(vec3 p, vec3 w, float wobble, out vec4 mid, out float fine) {
+  bool top = w.y + (wobble - 0.5) * 0.5 > max(w.x, w.z);
+  bool side = w.x > w.z;
+  vec2 q = top ? p.xz : side ? p.zy : p.xy;
+  vec2 k = top ? uSurfScale.xz : side ? uSurfScale.zy : uSurfScale.xy;
+  mid = texture2D(uNoise, q * k * 3.7 + 0.37);
+  fine = dot(texture2D(uDetail, q * uFine.x), uFineMask) - 0.5;
+}
+#endif
 // 3方向から貼って混ぜる（uv がなくても継ぎ目ができない）
 vec4 surfNoise(vec3 p, vec3 w) {
   return texture2D(uNoise, p.zy) * w.x + texture2D(uNoise, p.xz) * w.y + texture2D(uNoise, p.xy) * w.z;
@@ -145,10 +164,12 @@ vec3 surfW = pow(abs(normalize(vSurfNormal)) + 0.001, vec3(4.0));
 surfW /= surfW.x + surfW.y + surfW.z;
 vec4 surfA = surfNoise(vSurfPos * uSurfScale, surfW);
 #ifdef SURF_FULL
-vec4 surfB = surfNoise(vSurfPos * uSurfScale * 3.7 + 0.37, surfW);
+vec4 surfB;
+float surfDetail;
+surfFine(vSurfPos, surfW, surfA.g, surfB, surfDetail);
 float surfTone = (surfA.r - 0.5) * 0.9 + (surfB.g - 0.5) * 0.8 + (surfB.a - 0.5) * 0.35;
 float surfCrack = smoothstep(0.62, 0.92, surfA.b) * 0.7 + smoothstep(0.7, 0.95, surfB.b) * 0.3;
-diffuseColor.rgb *= max(0.0, 1.0 + surfTone * 2.0 * uSurfParams.x) * (1.0 - surfCrack * uSurfParams.z);
+diffuseColor.rgb *= max(0.0, 1.0 + surfTone * 2.0 * uSurfParams.x) * (1.0 - surfCrack * uSurfParams.z) * max(0.05, 1.0 + surfDetail * 2.0 * uFine.y);
 #else
 diffuseColor.rgb *= 1.0 + (surfA.r * 0.5 + surfA.g * 0.5 - 0.5) * 2.0 * uSurfParams.x;
 #endif`;
@@ -156,7 +177,7 @@ diffuseColor.rgb *= 1.0 + (surfA.r * 0.5 + surfA.g * 0.5 - 0.5) * 2.0 * uSurfPar
 const FRAGMENT_NORMAL = `
 #ifdef SURF_FULL
 {
-  float h = (surfA.r * 0.6 + surfB.g * 0.4 - surfCrack * uSurfParams.z) * uSurfParams.y;
+  float h = (surfA.r * 0.6 + surfB.g * 0.4 - surfCrack * uSurfParams.z) * uSurfParams.y + surfDetail * uFine.z;
   vec3 sx = dFdx(-vViewPosition);
   vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal);
@@ -182,6 +203,12 @@ function applySurface(material, name, matte) {
     uSurfScale: { value: new THREE.Vector3(...s.scale) },
     uSurfParams: { value: new THREE.Vector3(s.tint, s.bump, s.crack) },
   };
+  if (s.fine) {
+    const [kind, ...rest] = s.fine;
+    uniforms.uDetail = { value: detailTexture() };
+    uniforms.uFineMask = { value: ['r', 'g', 'b', 'a'].map((c) => Number(c === kind)) };
+    uniforms.uFine = { value: new THREE.Vector3(...rest) };
+  }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, ambient);
     shader.vertexShader = shader.vertexShader
@@ -197,9 +224,14 @@ function applySurface(material, name, matte) {
   return material;
 }
 
-// 葉と草の材質：裏から見ても暗くならず、風で少しゆれる
-export function leafMaterial({ color = '#ffffff', sway = 0.02, translucent = 0.25 } = {}) {
+// 葉と草の材質：裏から見ても暗くならず、風で少しゆれる。picture：貼る絵（foliage.js）
+export function leafMaterial({ color = '#ffffff', sway = 0.02, translucent = 0.25, picture } = {}) {
   const material = new THREE.MeshLambertMaterial({ color, vertexColors: true, side: THREE.DoubleSide });
+  if (picture) {
+    // 葉の絵を貼り、葉のない所は抜く。ふちは、画面のぎざぎざ取りに任せてなめらかにする
+    Object.assign(material, { map: foliageTexture(picture), alphaTest: 0.5, alphaToCoverage: true });
+    material.color.multiplyScalar(pictureGain[picture]);
+  }
   const uniforms = { ...ambient, uTime: clock, uSway: { value: sway }, uTranslucent: { value: translucent } };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);

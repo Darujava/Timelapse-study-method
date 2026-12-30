@@ -2,6 +2,7 @@
 // 使い方：makeCity(data, options) で道具一式を作り、各ワールドで段階ごとに部品を呼ぶ
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { cliff, clumpGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
+import { crowd } from './scenery-kit.js';
 
 export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   const ISLAND = data.island;
@@ -332,8 +333,7 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
       if (!insideIsland(q, 2) || insideBuilding(q, 0.5)) continue;
       walkers.push({ x: q[0], z: q[1], a: -p.angle, range: 2 + r() * 4, speed: 0.15 + r() * 0.2, color: ['#2f3a4a', '#a8463a', '#e6e1d6', '#4a6a8a', '#6a5a4a', '#3a4a3a'][i % 6] });
     }
-    const im = instanced(new THREE.CapsuleGeometry(0.018, 0.05, 3, 6), mat('#ffffff'), walkers.map((w) => ({ position: [w.x * S, 0.12, w.z * S], color: w.color })));
-    im.castShadow = false;
+    const im = crowd(walkers.map((w) => w.color));
     im.userData.walkers = walkers;
     return im;
   }
@@ -342,7 +342,9 @@ export function makeCity(data, { S = 0.04, VY = 1.15 } = {}) {
   function movePeople(im, time) {
     im.userData.walkers.forEach((w, i) => {
       const t = time * w.speed + i;
-      dummy.position.set((w.x + Math.cos(w.a) * Math.sin(t) * w.range) * S, 0.12 + Math.abs(Math.sin(t * 6)) * 0.004, (w.z + Math.sin(w.a) * Math.sin(t) * w.range) * S);
+      dummy.position.set((w.x + Math.cos(w.a) * Math.sin(t) * w.range) * S, 0.077 + Math.abs(Math.sin(t * 6)) * 0.004, (w.z + Math.sin(w.a) * Math.sin(t) * w.range) * S);
+      dummy.rotation.y = Math.atan2(Math.cos(w.a), Math.sin(w.a)) + (Math.cos(t) < 0 ? Math.PI : 0);
+      dummy.scale.setScalar(0.5);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
     });

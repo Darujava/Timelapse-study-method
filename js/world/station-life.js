@@ -2,6 +2,7 @@
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { STATION } from './station-data.js';
 import { clumpGeometry, leafMat } from './nature.js';
+import { crowd } from './scenery-kit.js';
 import { S, AVENUE, TRACKS, CROSS, YARD_RUNS, viaductLine, insideIsland, insideBuilding } from './station-parts.js';
 
 const free = (p, margin = 3) => insideIsland(p, 2) && !insideBuilding(p, margin);
@@ -287,8 +288,7 @@ export function people() {
     if (!free(p, 1.5) || (onRoad(p) && !(p[0] > CROSS.x1))) continue;
     walkers.push({ x: p[0], z: p[1], a: r() * Math.PI * 2, range: 2 + r() * 5, speed: 0.15 + r() * 0.2, color: ['#2f3a4a', '#a8463a', '#e6e1d6', '#4a6a8a', '#6a5a4a', '#3a4a3a'][i % 6] });
   }
-  const im = instanced(new THREE.CapsuleGeometry(0.018, 0.05, 3, 6), mat('#ffffff'), walkers.map((w) => ({ position: [w.x * S, 0.12, w.z * S], color: w.color })));
-  im.castShadow = false;
+  const im = crowd(walkers.map((w) => w.color));
   im.userData.walkers = walkers;
   return im;
 }
@@ -297,7 +297,9 @@ const dummy = new THREE.Object3D();
 export function movePeople(im, time) {
   im.userData.walkers.forEach((w, i) => {
     const t = time * w.speed + i;
-    dummy.position.set((w.x + Math.cos(w.a) * Math.sin(t) * w.range) * S, 0.12 + Math.abs(Math.sin(t * 6)) * 0.004, (w.z + Math.sin(w.a) * Math.sin(t) * w.range) * S);
+    dummy.position.set((w.x + Math.cos(w.a) * Math.sin(t) * w.range) * S, 0.077 + Math.abs(Math.sin(t * 6)) * 0.004, (w.z + Math.sin(w.a) * Math.sin(t) * w.range) * S);
+    dummy.rotation.y = Math.atan2(Math.cos(w.a), Math.sin(w.a)) + (Math.cos(t) < 0 ? Math.PI : 0);
+    dummy.scale.setScalar(0.5);
     dummy.updateMatrix();
     im.setMatrixAt(i, dummy.matrix);
   });

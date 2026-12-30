@@ -195,7 +195,7 @@ export function face(r, colors, { beard = 0, hair = 0.12 } = {}) {
 // リャマ（+x を向く）。ribbon：耳と首の飾り
 export function llama(s = 1, color = '#efe6d4', { ribbon = '#c8443a', low = false } = {}) {
   const g = group();
-  const wool = mat(color, { surface: 'thatch' });
+  const wool = mat(color, { surface: 'fur' });
   const leg = mat(color);
   const part = (material, x, y, z, a, b, c, turn = 0) => {
     const m = mesh(new THREE.SphereGeometry(1, 14, 10), material, x, y, z);
@@ -226,7 +226,7 @@ export function llama(s = 1, color = '#efe6d4', { ribbon = '#c8443a', low = fals
 // 熱帯の森：もこもこの樹冠をすき間なく並べる。spots：[x, y, z, 大きさ]
 export function canopy(spots, { colors = ['#3f6a2c', '#4d7a33', '#355c28', '#5b8839', '#2f5226'], seed = 3, leaves = 120 } = {}) {
   const r = rng(seed);
-  return instanced(clumpGeometry('tree', leaves), leafMat('tree'), spots.map(([x, y, z, s]) => ({ position: [x, y + s * 0.42, z], scale: [s * (0.75 + r() * 0.25), s * (0.62 + r() * 0.35), s * (0.75 + r() * 0.25)], rotation: [0, r() * 6, 0], color: colors[Math.floor(r() * colors.length)] })));
+  return instanced(clumpGeometry('tree', Math.max(56, Math.min(90, leaves))), leafMat('tree'), spots.map(([x, y, z, s]) => ({ position: [x, y + s * 0.42, z], scale: [s * (0.75 + r() * 0.25), s * (0.62 + r() * 0.35), s * (0.75 + r() * 0.25)], rotation: [0, r() * 6, 0], color: colors[Math.floor(r() * colors.length)] })));
 }
 
 // ---- 旗 ----

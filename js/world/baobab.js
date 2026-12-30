@@ -204,7 +204,7 @@ function cart() {
 // ワオキツネザル
 function lemur(x, z, turn, s = 1) {
   const g = place(group(), x, land(x, z), z, turn);
-  const [grey, white, black] = [mat('#97908a', { surface: 'thatch' }), mat('#ece8e0'), mat('#2b2725')];
+  const [grey, white, black] = [mat('#97908a', { surface: 'hide' }), mat('#ece8e0'), mat('#2b2725')];
   const part = (material, px, py, pz, sx, sy, sz, tilt = 0) => {
     const m = mesh(new THREE.SphereGeometry(1, 10, 8), material, px, py, pz);
     m.scale.set(sx, sy, sz);

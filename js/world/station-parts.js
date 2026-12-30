@@ -1,7 +1,7 @@
 // 駅前の島の部品：島・道路・広場・路面電車の線路・建物（窓の模様つき）・並木・銅像・乗り物・人
 // 建物の形は station-data.js（PLATEAU の LOD2 を加工）から作る
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
-import { cliff, polygonOutline, shoreRocks } from './nature.js';
+import { cliff, clumpGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
 import { STATION } from './station-data.js';
 
 export const S = 0.04; // 1メートルあたりの長さ
@@ -173,7 +173,7 @@ export function plaza() {
     if (insideBuilding(p, 4) || onRoad(p) || !insideIsland(p, 3)) continue;
     bushes.push({ position: [p[0] * S, 0.14, p[1] * S], scale: [0.14 + r() * 0.06, 0.1, 0.14 + r() * 0.06], color: r() > 0.5 ? '#4f8a3a' : '#5d9a44' });
   }
-  g.add(instanced(new THREE.SphereGeometry(1, 10, 8), mat('#ffffff'), bushes));
+  g.add(instanced(clumpGeometry('tree', 46), leafMat('tree'), bushes));
   return g;
 }
 

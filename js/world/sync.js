@@ -199,7 +199,8 @@ export function syncInfo() {
 }
 
 async function exchange(state) {
-  const { url, key } = getConfig();
+  const { url, key, passkey } = getConfig();
+  if (!passkey) throw new Error('unauthorized'); // 廃止した連携キーは送らない
   const body = { device: state.device };
   if (state.joined && state.doc.rev > state.sentRev) body.doc = state.doc;
   const res = await fetch(`${url}/api/study/world`, {

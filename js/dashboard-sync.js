@@ -2,7 +2,8 @@
 //
 // ・パスキーでログインすると受け取る、この端末用のトークンをこのブラウザに保存しておき、
 //   送るときに Authorization: Bearer で付ける（js/passkey.js）。
-//   前からの「連携キー」も、全端末がパスキーに移るまでは同じ場所に入れて使える
+// ・ログインが要る端末（ダッシュボード側でログアウトされた、または前の「連携キー」のまま）でも
+//   記録はためておき、ログインしたときに送る
 // ・島に数えた時間と同じものを送る（撮影は「撮影した時間で島を育てる」がオンのときだけ、
 //   集中タイマーは「記録する」を選んだときだけ）。二重に数えないため
 // ・撮影は、数えている間を1つの区切りとして記録する（一時停止・スリープで区切りが分かれる）
@@ -11,7 +12,7 @@
 const CONFIG_KEY = 'timelapse-dashboard-sync';
 const QUEUE_KEY = 'timelapse-dashboard-queue';
 const CURRENT_KEY = 'timelapse-dashboard-current';
-export const DEFAULT_URL = 'https://daru.click';
+const DEFAULT_URL = 'https://daru.click';
 const MIN_MS = 60_000; // 1分未満は送らない
 const STEP_MAX_MS = 60_000; // 1回の間隔で数えるのは最大1分（島の数え方と同じ）
 const GAP_MS = 10 * 60_000; // これより長く途切れたら（スリープなど）、区切りを分ける
@@ -36,14 +37,20 @@ export function getConfig() {
   return { url: typeof c.url === 'string' && c.url ? c.url : DEFAULT_URL, key: typeof c.key === 'string' ? c.key : '', passkey: c.passkey === true, lastResult: c.lastResult ?? null };
 }
 
-// key は連携キーか、パスキーでログインしたとき（passkey: true）はこの端末用のトークン
-export function setConfig({ url, key, passkey = false }) {
+// key は、パスキーでログインして受け取ったこの端末用のトークン。空にすると連携をやめる
+export function setConfig({ url, key }) {
   const prev = getConfig();
-  localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...prev, url: (url || DEFAULT_URL).replace(/\/+$/, ''), key: key.trim(), passkey, lastResult: null }));
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...prev, url: (url || DEFAULT_URL).replace(/\/+$/, ''), key, passkey: Boolean(key), lastResult: null }));
 }
 
 function setLastResult(lastResult) {
   localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...getConfig(), lastResult }));
+}
+
+// 連携しているが、もう一度ログインしないと送れない。passkey の印がない key は、廃止した連携キー
+export function needsLogin() {
+  const { key, passkey, lastResult } = getConfig();
+  return Boolean(key) && (!passkey || lastResult?.reason === 'unauthorized');
 }
 
 export function isEnabled() {
@@ -135,8 +142,9 @@ export function flush() {
 }
 
 async function doFlush() {
-  const { url, key } = getConfig();
+  const { url, key, passkey } = getConfig();
   if (!key) return { ok: false, reason: 'no-key' };
+  if (!passkey) return { ok: false, reason: 'unauthorized' }; // 廃止した連携キーは送らない
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'offline' };
   let sent = 0;
   for (;;) {
@@ -169,23 +177,6 @@ async function doFlush() {
   const result = { ok: true, sent, at: Date.now() };
   setLastResult(result);
   return result;
-}
-
-// 連携キーが正しいかを確かめる（空の記録を送らず、0件で 400 が返るかを見る）
-export async function testConnection({ url, key }) {
-  try {
-    const res = await fetch(`${(url || DEFAULT_URL).replace(/\/+$/, '')}/api/study/ingest`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key.trim()}` },
-      body: JSON.stringify({ sessions: [] }),
-    });
-    if (res.status === 400) return { ok: true };
-    if (res.status === 401) return { ok: false, message: '連携キーが違います。' };
-    if (res.status === 503) return { ok: false, message: 'ダッシュボード側でまだ連携が設定されていません。' };
-    return { ok: false, message: `ダッシュボードから予期しない返事がありました（${res.status}）。` };
-  } catch {
-    return { ok: false, message: 'ダッシュボードにつながりませんでした。' };
-  }
 }
 
 export function startAutoFlush() {

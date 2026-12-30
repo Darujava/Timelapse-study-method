@@ -1,6 +1,6 @@
 // ヨーロッパの名所に共通の部品：川、道、窓の並び、切妻の家、とがった屋根、円柱、街灯、羊、帆船
 import { THREE, group, instanced, mat, mesh, rng } from './kit.js';
-import { fbm3, lattice, leafMat, paint, roundOutline, smooth } from './nature.js';
+import { fbm3, firGeometry, lattice, leafMat, paint, roundOutline, smooth } from './nature.js';
 import { archPoints, box, v2, water } from './monument-kit.js';
 import { hull, place, terrain, unit } from './scenery-kit.js';
 
@@ -279,45 +279,13 @@ export function sprinkle(count, seed, [x0, x1], [z0, z1], colors, size, y) {
 }
 
 // ---- 針葉樹 ----
-// ぎざぎざの枝が重なる、もみの木。1本を1つの形で描くので、森にしても軽い
-let firShape = null;
-function firGeometry() {
-  if (firShape) return firShape;
-  const r = rng(29);
-  const [pos, nor, col] = [[], [], []];
-  const TIERS = 7;
-  for (let k = 0; k < TIERS; k++) {
-    const t = k / TIERS;
-    const [y, wide, up] = [0.14 + t * 0.8, 0.27 * (1 - t) ** 0.85 + 0.03, 0.26 * (1 - t * 0.35)];
-    const n = 10 - Math.floor(k / 2);
-    const turn = r() * 6;
-    const tip = Array.from({ length: n * 2 }, (_, i) => {
-      const a = turn + (i / (n * 2)) * Math.PI * 2;
-      const d = wide * (i % 2 ? 0.58 : 0.92 + r() * 0.22);
-      return [Math.cos(a) * d, y - (i % 2 ? -0.03 : 0.03 + r() * 0.025), Math.sin(a) * d];
-    });
-    for (let i = 0; i < n * 2; i++) {
-      const [a, b] = [tip[i], tip[(i + 1) % (n * 2)]];
-      for (const [p, s] of [[[0, y + up, 0], 0.62], [b, i % 2 ? 1.12 : 0.6], [a, i % 2 ? 0.6 : 1.12]]) {
-        pos.push(...p);
-        const len = Math.hypot(p[0], p[2]) || 1;
-        nor.push((p[0] / len) * 0.8, 0.55, (p[2] / len) * 0.8);
-        col.push(s, s, s);
-      }
-    }
-  }
-  firShape = new THREE.BufferGeometry();
-  for (const [name, data] of [['position', pos], ['normal', nor], ['color', col]]) firShape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data), 3));
-  firShape.userData.shared = true;
-  return firShape;
-}
 // spots：[x, y, z, 高さ]
 export function firs(spots, { colors = ['#3c5a35', '#33502f', '#46663c', '#2f4a2d'], seed = 7 } = {}) {
   const r = rng(seed);
   return group(
     0, 0, 0,
     instanced(new THREE.CylinderGeometry(0.018, 0.03, 0.3, 6), mat('#5f4634'), spots.map(([x, y, z, s]) => ({ position: [x, y + s * 0.12, z], scale: s }))),
-    instanced(firGeometry(), leafMat('tree'), spots.map(([x, y, z, s]) => ({ position: [x, y, z], rotation: [0, r() * 6, 0], scale: [s * (0.9 + r() * 0.25), s, s * (0.9 + r() * 0.25)], color: colors[Math.floor(r() * colors.length)] }))),
+    instanced(firGeometry(), leafMat('fir'), spots.map(([x, y, z, s]) => ({ position: [x, y, z], rotation: [0, r() * 6, 0], scale: [s * (0.9 + r() * 0.25), s, s * (0.9 + r() * 0.25)], color: colors[Math.floor(r() * colors.length)] }))),
   );
 }
 

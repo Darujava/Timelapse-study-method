@@ -1,5 +1,6 @@
 // 自然の形：島の地形（崖・岩・地面）、岩、草、木の葉のかたまり
 import * as THREE from '../../vendor/three.js';
+import { SPRAY, THICKET } from './foliage.js';
 import { leafMaterial, surfaceMaterial } from './surface.js';
 
 export const SEA_LEVEL = -1.3;
@@ -405,32 +406,30 @@ export function knoll({ top, bottom, height, color = '#66793c', color2 = '#4d603
 
 // ---- 草 ----
 let tuftGeometry = null;
-// 細い葉が数本まとまった株。根元は暗く、先は明るい
+// 草の絵を貼った板を2枚、向きを変えて交差させた株
 function tuft() {
   if (tuftGeometry) return tuftGeometry;
   const r = rng(12);
   const pos = [];
+  const uv = [];
   const col = [];
-  for (let b = 0; b < 9; b++) {
-    const a = r() * Math.PI * 2;
-    const d = r() * 0.5;
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    const h = 0.55 + r() * 0.5;
-    const lean = 0.15 + r() * 0.4;
-    const face = r() * Math.PI;
-    const [wx, wz] = [Math.cos(face) * 0.045, Math.sin(face) * 0.045];
-    const [lx, lz] = [Math.cos(a) * lean, Math.sin(a) * lean];
-    const at = (t, side, w) => [x + lx * t * t + wx * side * w, h * t, z + lz * t * t + wz * side * w];
-    const quad = [at(0, -1, 1), at(0, 1, 1), at(0.55, 1, 0.8), at(0, -1, 1), at(0.55, 1, 0.8), at(0.55, -1, 0.8), at(0.55, -1, 0.8), at(0.55, 1, 0.8), at(1, 0, 0)];
-    for (const p of quad) {
-      pos.push(...p);
-      const s = 0.42 + (p[1] / h) * 0.75;
-      col.push(s, s, s * 0.9);
+  for (let b = 0; b < 2; b++) {
+    const face = (b / 2) * Math.PI + r() * 0.5;
+    const [wx, wz] = [Math.cos(face) * 0.62, Math.sin(face) * 0.62];
+    const [ox, oz] = [(r() - 0.5) * 0.35, (r() - 0.5) * 0.35];
+    const lean = (r() - 0.5) * 0.7;
+    const at = (u, t) => [ox + wx * (u * 2 - 1) - wz * lean * t * t, t * 1.12, oz + wz * (u * 2 - 1) + wx * lean * t * t];
+    for (const [t0, t1] of [[0, 0.5], [0.5, 1]]) {
+      for (const [u, t] of [[0, t0], [1, t0], [1, t1], [0, t0], [1, t1], [0, t1]]) {
+        pos.push(...at(u, t));
+        uv.push(b % 2 ? 1 - u : u, t);
+        col.push(1, 1, 1);
+      }
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geo.userData.shared = true;
@@ -441,7 +440,8 @@ function tuft() {
 let grassMaterial = null;
 // 地面に草を生やす。avoid(x, z) が true の場所には生やさない
 export function grass(outline, { count = 2600, colors = ['#758a42', '#657d39', '#8f9650', '#566e35'], height = 0.15, y = 0.06, seed = 4, avoid, heightAt } = {}) {
-  grassMaterial ??= leafMaterial({ sway: 0.012, translucent: 0.35 });
+  grassMaterial ??= leafMaterial({ sway: 0.012, translucent: 0.35, picture: 'grass' });
+  count = Math.round(count * 1.6); // 1株が軽いので、そのぶん多く生やす
   const r = rng(seed);
   const palette = colors.map((c) => new THREE.Color(c));
   const [cx, cz] = centerOf(outline);
@@ -476,29 +476,37 @@ export function grass(outline, { count = 2600, colors = ['#758a42', '#657d39', '
 // ---- 葉のかたまり ----
 const clumps = new Map();
 // kind：leaf（葉）、tree（遠くから見る木。中に暗い芯がある）、blossom（花）、needle（針葉）
+// 葉と花は、小枝の絵（foliage.js）を貼った板を count 枚、でこぼこした球のまわりに散らす
 export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
   const key = `${kind}:${count}:${seed}`;
   if (clumps.has(key)) return clumps.get(key);
   const r = rng(seed * 13 + count);
-  const pos = [];
-  const nor = [];
-  const col = [];
-  const size = { leaf: 1.55, blossom: 1.5, tree: 1.9, needle: 1 }[kind] / Math.sqrt(count) * 1.35;
+  const [pos, nor, col, uv] = [[], [], [], []];
   const v = new THREE.Vector3();
   const u = new THREE.Vector3();
   const w = new THREE.Vector3();
   const n = new THREE.Vector3();
+  // 木は、大きさのちがう枝ぶりがいくつか張り出した、いびつな形にする
+  const lobes = Array.from({ length: 7 }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / 7;
+    const a = i * 2.39996 + r();
+    return [new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)), 0.16 + r() * 0.38];
+  });
+  const swell = (d) => (kind === 'tree' ? 0.74 + Math.max(...lobes.map(([l, high]) => high * smooth(0.3, 0.95, l.dot(d)))) : 0.95);
   if (kind === 'tree') {
-    const core = new THREE.IcosahedronGeometry(0.72, 1).attributes.position;
+    const core = new THREE.IcosahedronGeometry(1, count > 90 ? 2 : 1).attributes.position;
     for (let i = 0; i < core.count; i++) {
-      n.fromBufferAttribute(core, i);
-      pos.push(n.x, n.y, n.z);
-      n.normalize();
+      n.fromBufferAttribute(core, i).normalize();
+      const d = swell(n) * 0.68;
+      pos.push(n.x * d, n.y * d, n.z * d);
       nor.push(n.x, n.y, n.z);
-      const s = 0.5 + n.y * 0.14;
+      const s = 0.6 + n.y * 0.2;
       col.push(s, s, s);
+      const t = (i % 3) * 2.0944 + Math.floor(i / 3) * 1.3;
+      uv.push(THICKET[0] + Math.cos(t) * THICKET[2] * 2, THICKET[1] + Math.sin(t) * THICKET[2]);
     }
   }
+  const size = { leaf: 3.5, blossom: 3.3, tree: 5.2, needle: 0 }[kind] / Math.sqrt(Math.min(count, 72));
   for (let i = 0; i < count; i++) {
     // 球の表面の近くに、だいたい均等に散らす
     const k = (i + 0.5) / count;
@@ -506,10 +514,9 @@ export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
     const cy = 1 - 2 * k;
     const sy = Math.sqrt(Math.max(0, 1 - cy * cy));
     n.set(Math.cos(a) * sy, cy, Math.sin(a) * sy);
-    const d = kind === 'needle' ? 0.25 + r() * 0.35 : 0.62 + r() * 0.42;
-    v.copy(n).multiplyScalar(d);
     if (kind === 'needle') {
       // 細い針を外へ向ける
+      v.copy(n).multiplyScalar(0.25 + r() * 0.35);
       u.copy(n).add(w.set((r() - 0.5) * 0.9, (r() - 0.2) * 0.9, (r() - 0.5) * 0.9)).normalize().multiplyScalar(0.75);
       w.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(u).normalize().multiplyScalar(0.05);
       const tip = v.clone().add(u);
@@ -517,28 +524,33 @@ export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
       for (const s of [0.5, 0.5, 1.15]) {
         nor.push(n.x, n.y * 0.7 + 0.4, n.z);
         col.push(s, s, s);
+        uv.push(0, 0);
       }
       continue;
     }
-    u.set(r() - 0.5, r() - 0.5, r() - 0.5).addScaledVector(n, -0.25).normalize();
-    w.copy(u).cross(n).addScaledVector(n, (r() - 0.5) * 0.9).normalize();
-    const s = size * (0.7 + r() * 0.6);
-    const shape = kind === 'blossom' ? [[-0.5, -0.3], [0.1, -0.55], [0.55, 0.05], [0.1, 0.55], [-0.5, 0.35]] : [[-0.65, 0], [-0.05, -0.38], [0.65, 0], [-0.05, 0.38]];
+    const deep = r();
+    v.copy(n).multiplyScalar(swell(n) * (kind === 'tree' ? 0.56 + deep * 0.22 : 0.45 + deep * 0.45));
+    // 板は、外向きに寝かせたものと、立てたものを混ぜる
+    u.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize();
+    w.copy(n).cross(u).addScaledVector(n, (r() - 0.5) * 2).normalize();
+    const s = size * (0.8 + r() * 0.4) * 0.5;
     // 内側と下側ほど暗い（葉どうしの影）
-    const shade = 0.5 + (d - 0.62) * 0.9 + (n.y * 0.5 + 0.5) * 0.28 + (r() - 0.5) * 0.2;
-    const corner = shape.map(([p, q]) => v.clone().addScaledVector(u, p * s).addScaledVector(w, q * s));
-    for (let t = 1; t < corner.length - 1; t++) {
-      for (const p of [corner[0], corner[t], corner[t + 1]]) {
-        pos.push(p.x, p.y, p.z);
-        nor.push(n.x, n.y + 0.15, n.z);
-        col.push(shade, shade, shade);
-      }
+    const shade = 0.72 + deep * 0.3 + n.y * 0.17 + (r() - 0.5) * 0.12;
+    const card = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+    for (const [p, q] of card) {
+      const out = v.clone().addScaledVector(u, p * s).addScaledVector(w, q * s);
+      pos.push(out.x, out.y, out.z);
+      const m = out.normalize().lerp(n, 0.4);
+      nor.push(m.x, m.y + 0.15, m.z);
+      col.push(shade, shade, shade);
+      uv.push(p * 0.5 + 0.5, kind === 'blossom' ? q * 0.5 + 0.5 : SPRAY[q > 0 ? 1 : 0]);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
   geo.userData.shared = true;
   clumps.set(key, geo);
   return geo;
@@ -547,8 +559,58 @@ export function clumpGeometry(kind = 'leaf', count = 70, seed = 1) {
 const leafMats = new Map();
 export function leafMat(kind = 'leaf') {
   if (!leafMats.has(kind)) {
-    const options = { leaf: { sway: 0.012 }, tree: { sway: 0.003 }, blossom: { sway: 0.012, translucent: 0.45 }, needle: { sway: 0.004, translucent: 0.15 } }[kind];
+    const options = {
+      leaf: { sway: 0.012, picture: 'leaf' },
+      tree: { sway: 0.003, picture: 'leaf' },
+      fir: { sway: 0.003, picture: 'fir', translucent: 0.15 },
+      blossom: { sway: 0.012, translucent: 0.45, picture: 'blossom' },
+      needle: { sway: 0.004, translucent: 0.15 },
+    }[kind];
     leafMats.set(kind, leafMaterial(options));
   }
   return leafMats.get(kind);
+}
+
+// ---- 針葉樹 ----
+// 枝の絵を貼った板が段々に重なる、もみの木。1本を1つの形で描くので、森にしても軽い
+let firShape = null;
+export function firGeometry() {
+  if (firShape) return firShape;
+  const r = rng(29);
+  const [pos, nor, col, uv] = [[], [], [], []];
+  const TIERS = 11;
+  const push = (p, n, s, t) => {
+    pos.push(...p);
+    nor.push(...n);
+    col.push(s, s, s);
+    uv.push(...t);
+  };
+  for (let k = 0; k < TIERS; k++) {
+    const t = k / TIERS;
+    const y = 0.15 + t * 0.8;
+    const n = 9 - Math.floor(k * 0.5);
+    for (let i = 0; i < n; i++) {
+      const a = k * 2.1 + ((i + r() * 0.35) / n) * Math.PI * 2;
+      const long = (0.27 * (1 - t) ** 0.85 + 0.045) * (0.88 + r() * 0.24);
+      const wide = long * 0.62;
+      const drop = 0.1 + (1 - t) * 0.22 + r() * 0.12; // 下の枝ほど垂れる
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const at = (d, side) => [c * long * d - s * wide * side, y + 0.03 - drop * long * d - Math.abs(side) * wide * 0.35, s * long * d + c * wide * side];
+      const quads = [[[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 1], [0, 1]]];
+      for (const half of [-1, 1]) {
+        for (const tri of quads) {
+          for (const [d, e] of tri) push(at(d, half * e), [c * 0.75 - s * half * e * 0.35, 0.6, s * 0.75 + c * half * e * 0.35], 0.5 + d * 0.62 + t * 0.08, [d, 0.535 + half * e * 0.465]);
+        }
+      }
+    }
+  }
+  // 中がすけて見えないように、暗い芯を入れる
+  for (let i = 0; i < 7; i++) {
+    const [a, b] = [(i / 7) * Math.PI * 2, ((i + 1) / 7) * Math.PI * 2];
+    for (const [p, q] of [[0, 1], [b, 0], [a, 0]]) push([Math.cos(p) * 0.13 * (1 - q), 0.12 + q * 0.8, Math.sin(p) * 0.13 * (1 - q)], [Math.cos(p), 0.4, Math.sin(p)], 0.34, [0.005, 0.005]);
+  }
+  firShape = new THREE.BufferGeometry();
+  for (const [name, data, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) firShape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(data), size));
+  firShape.userData.shared = true;
+  return firShape;
 }

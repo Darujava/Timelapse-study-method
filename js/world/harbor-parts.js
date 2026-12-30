@@ -1,7 +1,9 @@
 // 港町の部品：入り江・石畳・岸壁・家並み・舟・市場・灯台・時計塔・カモメ・客船
 // 島の南側（+z）が海に面した港。舟は島の外の海（y ≒ -1.2）に浮かべる
-import { THREE, mat, mesh, group, rng, beam, instanced, house } from './kit.js';
+import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
 import { grass, landform, rockGeometry, roundOutline } from './nature.js';
+import { box } from './monument-kit.js';
+import { gableRoof, streetLamp, townHouse } from './town-kit.js';
 
 export const SEA_Y = -1.15;
 // 夜に明かりをともす窓（完成でともす）。島ごとに別の材質にする
@@ -37,16 +39,21 @@ export function road() {
   const stones = [];
   const r = rng(3);
   // 港から坂の上へ続く道
-  const path = [[0, 4.6], [0.2, 3.6], [0.1, 2.6], [-0.3, 1.6], [-0.4, 0.6], [-0.2, -0.4], [0.3, -1.4], [0.6, -2.4]];
-  path.forEach(([x, z], i) => {
-    if (i === path.length - 1) return;
-    const [nx, nz] = path[i + 1];
-    for (let k = 0; k < 10; k++) {
-      const t = k / 10;
-      stones.push({ position: [x + (nx - x) * t + (r() - 0.5) * 0.6, 0.12, z + (nz - z) * t + (r() - 0.5) * 0.2], rotation: [0, r() * 3, 0], scale: [0.16, 0.05, 0.13], color: r() > 0.5 ? '#bdb3a4' : '#a9a093' });
+  // 丸みのある石を、道なりにすき間なく敷く
+  const path = [[0, 4.9], [0.2, 3.6], [0.1, 2.6], [-0.3, 1.6], [-0.4, 0.6], [-0.2, -0.4], [0.3, -1.4], [0.6, -2.4]];
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const rows = 100;
+  for (let i = 0; i < rows; i++) {
+    const p = curve.getPointAt(i / (rows - 1));
+    const t = curve.getTangentAt(i / (rows - 1));
+    const turn = Math.atan2(t.x, t.z);
+    for (let k = -4; k <= 4; k++) {
+      const off = (k + (i % 2) * 0.5 - 0.25) * 0.078;
+      if (Math.abs(k) === 4 && r() < 0.45) continue;
+      stones.push({ position: [p.x + t.z * off + (r() - 0.5) * 0.012, 0.106 + r() * 0.006, p.z - t.x * off + (r() - 0.5) * 0.012], rotation: [(r() - 0.5) * 0.12, turn + (r() - 0.5) * 0.25, (r() - 0.5) * 0.12], scale: [0.043 + r() * 0.005, 0.017, 0.041 + r() * 0.006], color: ['#9d9486', '#8b8378', '#7a7369', '#a8a091'][Math.floor(r() * 4)] });
     }
-  });
-  g.add(instanced(new THREE.BoxGeometry(1, 1, 1), mat('#ffffff'), stones));
+  }
+  g.add(instanced(new THREE.SphereGeometry(1, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55), mat('#ffffff', { surface: 'stone' }), stones));
   return g;
 }
 
@@ -73,7 +80,7 @@ function row(list, seed, windowMat) {
     0,
     0,
     ...list.map(([x, z, rot, s = 1], i) =>
-      house({ x, z, rotation: rot, w: 1.1 * s, d: 0.95 * s, h: (0.85 + r() * 0.5) * s, wall: WALLS[(i + seed) % WALLS.length], roof: ROOFS[(i * 2 + seed) % ROOFS.length], windowMat }),
+      townHouse({ x, z, seed: seed * 10 + i, rotation: rot, w: 1.1 * s, d: 0.95 * s, h: (0.85 + r() * 0.5) * s, wall: WALLS[(i + seed) % WALLS.length], roof: ROOFS[(i * 2 + seed) % ROOFS.length], windowMat }),
     ),
   );
 }
@@ -158,18 +165,68 @@ export function lighthouse() {
 // 時計塔のある教会
 export function church() {
   const g = group(0.2, 0, -3.3);
-  g.add(mesh(new THREE.BoxGeometry(1.6, 1.1, 1.0), mat('#efe6d4'), 0, 0.55, 0));
-  const roofGeo = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.6, 0), new THREE.Vector2(0.6, 0), new THREE.Vector2(0, 0.6)]), { depth: 1.7, bevelEnabled: false });
-  roofGeo.translate(0, 0, -0.85);
-  roofGeo.rotateY(Math.PI / 2);
-  g.add(mesh(roofGeo, mat('#5a6a7a', { flatShading: true }), 0, 1.1, 0));
+  const [plaster, trim, slate] = [mat('#efe6d4', { surface: 'sand' }), mat('#b3a892', { surface: 'stone' }), '#5a6a7a'];
+  const glass = mat('#33424f', { roughness: 0.25 });
+  g.add(mesh(new THREE.BoxGeometry(1.6, 1.1, 1.0), plaster, 0, 0.55, 0), box(1.65, 0.14, 1.05, trim, 0, 0, 0));
+  const roof = gableRoof(1.6, 1.0, 0.6, slate, { wall: plaster, seed: 5 });
+  roof.position.y = 1.1;
+  g.add(roof);
+  // とがった窓と、あいだの控え壁
+  const lancet = (w, h) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2, 0);
+    shape.lineTo(w / 2, 0);
+    shape.lineTo(w / 2, h * 0.62);
+    shape.quadraticCurveTo(w / 2, h * 0.86, 0, h);
+    shape.quadraticCurveTo(-w / 2, h * 0.86, -w / 2, h * 0.62);
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: false, curveSegments: 6 });
+  };
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = -0.62 + i * 0.31;
+    const turn = s > 0 ? 0 : Math.PI;
+    for (const [geo, material, out, y] of [[lancet(0.17, 0.6), trim, 0.492, 0.3], [lancet(0.125, 0.53), glass, 0.5, 0.33]]) {
+      const m = mesh(geo, material, x, y, s * out);
+      m.rotation.y = turn;
+      g.add(m);
+    }
+    g.add(box(0.012, 0.44, 0.012, trim, x, 0.33, s * 0.522));
+    if (i < 3) g.add(box(0.07, 0.72, 0.12, trim, x + 0.155, 0, s * 0.55), box(0.06, 0.2, 0.07, trim, x + 0.155, 0.72, s * 0.53));
+  }
   const tower = group(0.95, 0, 0);
-  tower.add(mesh(new THREE.BoxGeometry(0.6, 2.4, 0.6), mat('#e6dcc6'), 0, 1.2, 0));
-  const clock = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 20), mat('#ffffff'), 0, 1.9, 0.31);
+  tower.add(mesh(new THREE.BoxGeometry(0.6, 2.4, 0.6), plaster, 0, 1.2, 0), box(0.67, 0.16, 0.67, trim, 0, 0, 0));
+  for (const y of [1.05, 1.58, 2.18]) tower.add(box(0.66, 0.045, 0.66, trim, 0, y, 0));
+  for (let i = 0; i < 26; i++) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const [a, b] = i % 2 ? [0.12, 0.08] : [0.08, 0.12];
+    tower.add(box(a, 0.075, b, trim, sx * (0.31 - a / 2), 0.17 + i * 0.085, sz * (0.31 - b / 2)));
+  }
+  // 時計：縁・目盛り・針
+  const clock = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 32), mat('#fbf8ef'), 0, 1.9, 0.31);
   clock.rotation.x = Math.PI / 2;
-  const hand = mesh(new THREE.BoxGeometry(0.02, 0.15, 0.01), mat('#222222'), 0, 1.95, 0.33);
-  tower.add(clock, hand, mesh(new THREE.ConeGeometry(0.48, 0.9, 4), mat('#5a6a7a', { flatShading: true }), 0, 2.85, 0));
-  tower.children.at(-1).rotation.y = Math.PI / 4;
+  const hand = mesh(new THREE.BoxGeometry(0.02, 0.15, 0.01), mat('#222222'), 0, 1.95, 0.335);
+  tower.add(clock, hand, mesh(new THREE.TorusGeometry(0.205, 0.018, 8, 32), mat('#c9a04a', { metalness: 0.7, roughness: 0.35 }), 0, 1.9, 0.322));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const mark = box(i % 3 ? 0.008 : 0.014, 0.03, 0.006, mat('#222222'), Math.sin(a) * 0.168, 1.9 + Math.cos(a) * 0.168 - 0.015, 0.326);
+    mark.rotation.z = -a;
+    tower.add(mark);
+  }
+  // 鐘のある窓（よろい板）
+  for (const a of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const louver = group(Math.sin(a) * 0.302, 1.68, Math.cos(a) * 0.302, mesh(lancet(0.24, 0.42), mat('#4a3f35')));
+    louver.rotation.y = a;
+    for (let i = 0; i < 6; i++) louver.add(box(0.21, 0.014, 0.03, trim, 0, 0.04 + i * 0.046, 0.025));
+    tower.add(louver);
+  }
+  // 石板ぶきの尖塔：段ごとに少し重ねる
+  const spire = mat(slate, { surface: 'stone' });
+  for (let i = 0; i < 15; i++) {
+    const [r0, r1] = [0.49 * (1 - i / 15), 0.49 * (1 - (i + 1) / 15)];
+    const ring = mesh(new THREE.CylinderGeometry(r1 + 0.004, r0 + 0.014, 0.064, 4), spire, 0, 2.4 + 0.03 + i * 0.062, 0);
+    ring.rotation.y = Math.PI / 4;
+    tower.add(ring);
+  }
+  const gold = mat('#c9a04a', { metalness: 0.7, roughness: 0.35 });
+  tower.add(mesh(new THREE.SphereGeometry(0.03, 12, 8), gold, 0, 3.34, 0), box(0.012, 0.2, 0.012, gold, 0, 3.36, 0), box(0.09, 0.012, 0.012, gold, 0, 3.47, 0));
   g.add(tower);
   g.userData = { hand };
   return g;
@@ -242,10 +299,6 @@ export function ferry(windowMat) {
 
 // 街灯（完成でともる）
 export function lamps() {
-  const g = group();
-  for (const [x, z] of [[-0.9, 4.4], [0.9, 2.2], [-0.9, 0.2], [1.1, -1.6]]) {
-    g.add(beam([x, 0, z], [x, 1.2, z], 0.035, mat('#2c2f33')));
-    g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('#fff6d8', { emissive: '#ffcf70', emissiveIntensity: 1.3 }), x, 1.28, z));
-  }
-  return g;
+  const glow = mat('#fff6d8', { emissive: '#ffcf70', emissiveIntensity: 1.3 });
+  return group(0, 0, 0, ...[[-0.9, 4.4], [0.9, 2.2], [-0.9, 0.2], [1.1, -1.6]].map(([x, z]) => streetLamp(x, z, glow)));
 }

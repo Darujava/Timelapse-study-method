@@ -279,8 +279,13 @@ export function hull(len, wide, deep, material) {
 
 // カモメや渡り鳥の群れ。tick で flock(群れ, time) を呼ぶ。at：[x, y, z] のまわりを回る
 export function birds(count, at, { color = '#f7f5f0', size = 1 } = {}) {
+  // 片側ぶん：途中で折れて後ろへ反る翼（2枚の面）に、紡錘形の体の半分。もう片側は半回転させて使うので、体は前後をほぼ同じ形にする
   const wing = new THREE.BufferGeometry();
-  wing.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.05, 0.17, 0.03, 0, 0, 0, 0.05].map((v) => v * size)), 3));
+  const [root0, root1] = [[0, 0.004, -0.028], [0, 0.002, 0.03]];
+  const [mid0, mid1, tip] = [[0.078, 0.02, -0.032], [0.082, 0.017, 0.012], [0.182, 0.008, 0.014]];
+  const [nose, tail, belly, back, side] = [[0, 0.002, -0.082], [0, 0.002, 0.082], [0, -0.014, 0], [0, 0.013, 0], [0.014, 0, 0]];
+  const faces = [root1, mid0, root0, root1, mid1, mid0, mid1, tip, mid0, nose, back, side, side, back, tail, nose, side, belly, belly, side, tail];
+  wing.setAttribute('position', new THREE.BufferAttribute(new Float32Array(faces.flat().map((v) => v * size)), 3));
   wing.computeVertexNormals();
   const im = instanced(wing, mat(color, { side: THREE.DoubleSide }), Array.from({ length: count * 2 }, () => ({})));
   im.frustumCulled = false;
@@ -307,11 +312,76 @@ export function flock(im, time) {
 
 // ---- 人 ----
 // list：[x, y, z, 服の色]。小さな人をまとめて立たせる
+// 服（上着とそで）・ズボンと靴・肌・髪を、それぞれ1つの形にしてまとめて描く
+const PANTS = ['#39404e', '#5a5048', '#2f3238', '#7a6c58'];
+const SKIN = ['#c4946f', '#a87650', '#d3a884', '#8a5c3e'];
+const HAIR = ['#2c211b', '#1d1a19', '#4a3324', '#6e5338'];
+let figure = null;
+function figureParts() {
+  if (figure) return figure;
+  const oval = (rows, sides = 8) => {
+    const [pos, index] = [[], []];
+    for (const [x, y, z, rx, rz] of rows) for (let i = 0; i < sides; i++) pos.push(x + Math.cos((i / sides) * Math.PI * 2) * rx, y, z + Math.sin((i / sides) * Math.PI * 2) * rz);
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < sides; i++) {
+      const [p, q] = [j * sides + i, j * sides + ((i + 1) % sides)];
+      index.push(p, p + sides, q, q, p + sides, q + sides);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    return g;
+  };
+  const join = (...list) => {
+    const g = THREE.mergeGeometries(list, false);
+    g.userData.shared = true;
+    return g;
+  };
+  const arm = (s, z) => oval([[s * 0.024, 0.133, 0, 0.004, 0.005], [s * 0.028, 0.128, 0, 0.0085, 0.0085], [s * 0.034, 0.1, z * 0.4, 0.0068, 0.007], [s * 0.034, 0.079, z, 0.0062, 0.0062]], 6);
+  const hand = (s, z) => oval([[s * 0.034, 0.081, z, 0.0045, 0.0045], [s * 0.034, 0.073, z * 1.15, 0.005, 0.0055], [s * 0.033, 0.066, z * 1.2, 0.0015, 0.002]], 5);
+  const leg = (s, z) => oval([[s * 0.0115, 0.08, 0, 0.0115, 0.0125], [s * 0.0125, 0.042, z * 0.45, 0.0085, 0.0095], [s * 0.0125, 0.009, z, 0.0068, 0.0075], [s * 0.0125, 0.008, z + 0.004, 0.0078, 0.0135], [s * 0.0125, 0, z + 0.005, 0.008, 0.015]], 7);
+  figure = {
+    // すそから肩まで。腰で少し細くなる
+    clothes: join(oval([[0, 0.068, 0, 0.0235, 0.0165], [0, 0.082, 0, 0.0225, 0.0165], [0, 0.1, 0, 0.0195, 0.0145], [0, 0.122, 0, 0.0245, 0.0155], [0, 0.134, 0, 0.0225, 0.0125], [0, 0.14, 0, 0.009, 0.0085]], 10), arm(1, 0.008), arm(-1, -0.006)),
+    legs: join(leg(1, -0.008), leg(-1, 0.008)),
+    skin: join(oval([[0, 0.136, 0, 0.0065, 0.0068], [0, 0.146, 0.001, 0.0065, 0.007], [0, 0.149, 0.003, 0.0088, 0.0105], [0, 0.158, 0.0025, 0.0122, 0.0138], [0, 0.168, 0.0015, 0.0126, 0.014], [0, 0.177, 0, 0.0085, 0.0105], [0, 0.18, 0, 0.001, 0.001]], 9), hand(1, 0.008), hand(-1, -0.006)),
+    hair: oval([[0, 0.155, -0.0055, 0.0122, 0.0105], [0, 0.166, -0.0035, 0.0142, 0.0132], [0, 0.175, -0.001, 0.0122, 0.0136], [0, 0.182, -0.001, 0.0068, 0.0078], [0, 0.184, -0.001, 0.001, 0.001]], 9),
+  };
+  figure.hair.userData.shared = true;
+  return figure;
+}
+// 歩く人たち：入れ物の並び（setMatrixAt）を動かすと、ズボン・肌・髪もいっしょに動く。足もとが原点、背の高さは 0.18
+export function crowd(colors) {
+  const { clothes, legs, skin, hair } = figureParts();
+  const one = (geometry, material, palette) => instanced(geometry, material, colors.map((c, i) => ({ color: palette ? palette[(i * 7 + (i >> 2)) % palette.length] : c })));
+  const im = one(clothes, mat('#fefefe'));
+  for (const part of [one(legs, mat('#fdfdfd'), PANTS), one(skin, mat('#fcfcfc'), SKIN), one(hair, mat('#fbfbfb'), HAIR)]) {
+    part.instanceMatrix = im.instanceMatrix;
+    part.castShadow = false;
+    part.frustumCulled = false;
+    im.add(part);
+  }
+  im.castShadow = false;
+  im.frustumCulled = false;
+  return im;
+}
 export function people(list, { s = 1, hats = false } = {}) {
-  const bodies = list.map(([x, y, z, color]) => ({ position: [x, y + 0.075 * s, z], scale: [0.032 * s, 0.11 * s, 0.026 * s], color: color ?? '#7d5a48' }));
-  const heads = list.map(([x, y, z]) => ({ position: [x, y + 0.155 * s, z], scale: 0.022 * s }));
-  const g = group(0, 0, 0, instanced(new THREE.CapsuleGeometry(0.75, 0.6, 3, 8), mat('#fefefe'), bodies), instanced(new THREE.SphereGeometry(1, 8, 6), mat('#b98a68'), heads));
-  if (hats) g.add(instanced(new THREE.ConeGeometry(1, 0.55, 12), mat('#c9ab72'), list.map(([x, y, z]) => ({ position: [x, y + 0.182 * s, z], scale: 0.055 * s }))));
+  const { clothes, legs, skin, hair } = figureParts();
+  // 向きと背の高さは、立つ場所から決める（毎回同じになる）
+  const at = list.map(([x, y, z], i) => {
+    const k = Math.abs(Math.sin(x * 12.9 + z * 78.2 + i * 3.7) * 43758.5) % 1;
+    return { position: [x, y, z], rotation: [0, k * 6.283, 0], scale: s * (0.93 + ((k * 7) % 1) * 0.14), k };
+  });
+  const tone = (colors, m) => at.map((t) => ({ ...t, color: colors[Math.floor((t.k * m) % 1 * colors.length)] }));
+  const g = group(
+    0, 0, 0,
+    instanced(clothes, mat('#fefefe'), at.map((t, i) => ({ ...t, color: list[i][3] ?? '#7d5a48' }))),
+    instanced(legs, mat('#fdfdfd'), tone(PANTS, 13)),
+    instanced(skin, mat('#fcfcfc'), tone(SKIN, 5)),
+    instanced(hair, mat('#fbfbfb'), tone(HAIR, 29)),
+  );
+  if (hats) g.add(instanced(new THREE.ConeGeometry(1, 0.55, 16), mat('#c9ab72', { surface: 'thatch' }), at.map(({ position: [x, y, z], scale }) => ({ position: [x, y + 0.185 * scale, z], scale: 0.05 * scale }))));
   return g;
 }
 
@@ -319,7 +389,7 @@ export function people(list, { s = 1, hats = false } = {}) {
 // +x を向く。rider：人を乗せるときの、くらの色。lying：座っている
 export function camel(x, y, z, turn, rider, lying = false) {
   const g = place(group(), x, y - (lying ? 0.13 : 0), z, turn);
-  const fur = mat('#b98f5f', { surface: 'thatch' });
+  const fur = mat('#b98f5f', { surface: 'fur' });
   const part = (sx, sy, sz, px, py, pz) => {
     const m = mesh(new THREE.SphereGeometry(1, 12, 9), fur, px, py, pz);
     m.scale.set(sx, sy, sz);

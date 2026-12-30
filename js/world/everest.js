@@ -244,7 +244,7 @@ function bridge() {
 // 荷を運ぶヤク
 function yaks() {
   const g = group();
-  const hair = mat('#3a2f29', { surface: 'thatch' });
+  const hair = mat('#3a2f29', { surface: 'fur' });
   for (const [x, z, turn, load] of [[-1.0, 2.75, 0.5, '#c23b32'], [-1.45, 2.95, 0.4, '#2f6fae'], [-0.55, 2.95, 0.7, '#e2b83c'], [-3.3, 1.35, 1.8, null]]) {
     const y = place(group(), x, land(x, z), z, turn);
     const body = mesh(new THREE.SphereGeometry(0.1, 12, 9), hair, 0, 0.13, 0);

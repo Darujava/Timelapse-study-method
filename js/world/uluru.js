@@ -195,7 +195,7 @@ const waterhole = () => {
 // ---- 生きもの ----
 function kangaroo(joey = false) {
   const g = group();
-  const [fur, belly] = [mat('#a8623e', { surface: 'thatch' }), mat('#d8b795')];
+  const [fur, belly] = [mat('#a8623e', { surface: 'fur' }), mat('#d8b795')];
   const part = (material, x, y, z, sx, sy, sz, turn = 0) => {
     const m = mesh(new THREE.SphereGeometry(1, 12, 9), material, x, y, z);
     m.scale.set(sx, sy, sz);

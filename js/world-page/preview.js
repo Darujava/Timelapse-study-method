@@ -25,6 +25,8 @@ export class WorldPreview {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
+    // 影は描き直しが重いので、毎回ではなく何回かに1回だけ描き直す（draw）
+    this.renderer.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = TIMES.day.exposure;
@@ -49,7 +51,9 @@ export class WorldPreview {
     this.running = false;
   }
 
-  draw() {
+  // shadow：影も描き直すか
+  draw(shadow = true) {
+    if (shadow) this.renderer.shadowMap.needsUpdate = true;
     setAmbient(TIMES.day);
     this.renderer.render(this.scene, this.camera);
   }
@@ -137,6 +141,7 @@ export class WorldPreview {
     this.canvas.style.opacity = '';
     if (this.running) return;
     this.running = true;
+    this.frames = 0;
     const loop = (now) => {
       if (!this.live || document.hidden) {
         this.running = false;
@@ -144,7 +149,8 @@ export class WorldPreview {
       }
       this.controls.update();
       if (this.current) this.current.world.update(this.current.minutes, now / 1000, !matchMedia('(prefers-reduced-motion: reduce)').matches);
-      this.draw();
+      this.draw(this.frames % 4 === 0);
+      this.frames += 1;
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

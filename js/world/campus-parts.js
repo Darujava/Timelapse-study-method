@@ -1,7 +1,7 @@
 // 学び舎の部品：敷地の形の島、階ごとに窓の帯がある校舎、グラウンド、桜並木、部活の道具、時計
 // 建物の輪郭と高さは campus-data.js（PLATEAU を加工）から作る
 import { THREE, mat, mesh, group, rng, beam, instanced } from './kit.js';
-import { cliff, clumpGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
+import { cliff, clumpGeometry, firGeometry, leafMat, polygonOutline, shoreRocks } from './nature.js';
 import { CAMPUS } from './campus-data.js';
 
 export const S = 0.045; // 1メートルあたりの長さ
@@ -76,18 +76,15 @@ export function green() {
   const bushes = alongEdge(9, 3)
     .filter((p) => !insideBuilding(p, 2) && !(p[0] < 0 && Math.abs(p[1] - GATE_Z) < 9))
     .map(([x, z]) => ({ position: [x * S, 0.12, z * S], scale: [0.22 + r() * 0.1, 0.16, 0.22 + r() * 0.1], color: r() > 0.5 ? '#4f8a3a' : '#5d9a44' }));
-  g.add(instanced(new THREE.SphereGeometry(1, 10, 8), mat('#ffffff'), bushes));
+  g.add(instanced(clumpGeometry('tree', 46), leafMat('tree'), bushes));
   // 針葉樹：西の特別棟の南、自転車置き場の北に並ぶ（校門からの道はあける）
   const conifers = [];
   for (let x = -114; x <= -56; x += 8) conifers.push([x, 31]);
   for (let x = -94; x <= -62; x += 8) conifers.push([x, 22]);
   const trunks = conifers.map(([x, z]) => ({ position: [x * S, 0.12, z * S] }));
-  const crowns = [];
-  conifers.forEach(([x, z], i) => {
-    for (let k = 0; k < 3; k++) crowns.push({ position: [x * S, 0.32 + k * 0.2, z * S], scale: [0.2 - k * 0.05, 0.32, 0.2 - k * 0.05], rotation: [0, i + k, 0] });
-  });
+  const crowns = conifers.map(([x, z], i) => ({ position: [x * S, 0.08, z * S], scale: [0.85, 0.92 + (i % 3) * 0.06, 0.85], rotation: [0, i * 1.7, 0], color: ['#3c5a35', '#33502f', '#46663c'][i % 3] }));
   g.add(instanced(new THREE.CylinderGeometry(0.025, 0.035, 0.2, 6), mat('#5a4636'), trunks));
-  g.add(instanced(new THREE.ConeGeometry(1, 1, 8), mat('#2f5d3a', { flatShading: true }), crowns));
+  g.add(instanced(firGeometry(), leafMat('fir'), crowns));
   return g;
 }
 

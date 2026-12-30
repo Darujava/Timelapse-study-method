@@ -63,7 +63,7 @@ function sculptor(g) {
 export function elephant(s = 1, tusks = true) {
   const g = group();
   const { part, tube, leg } = sculptor(g);
-  const [skin, inner, ivory] = [mat('#847a70', { surface: 'thatch' }), mat('#6f655d'), mat('#efe6d0', { roughness: 0.5 })];
+  const [skin, inner, ivory] = [mat('#847a70', { surface: 'hide' }), mat('#6f655d'), mat('#efe6d0', { roughness: 0.5 })];
   part(skin, -0.02, 0.29, 0, 0.185, 0.135, 0.115);
   part(skin, -0.13, 0.28, 0, 0.09, 0.115, 0.1);
   part(skin, 0.1, 0.3, 0, 0.1, 0.12, 0.1);

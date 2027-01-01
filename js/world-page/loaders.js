@@ -39,6 +39,7 @@ export const LOADERS = {
   machupicchu: () => import('../world/machupicchu.js'),
   corcovado: () => import('../world/corcovado.js'),
   moai: () => import('../world/moai.js'),
+  kokuritsu: () => import('../world/kokuritsu.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
   eiffel: () => import('../world/eiffel.js'),

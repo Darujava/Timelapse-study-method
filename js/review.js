@@ -1,6 +1,6 @@
 // 撮影後（書き出しモード）の画面：完成イメージ、書き出し、保存、書き出しの設定
 import { exportMp4, exportSeconds, canExport, deflickerGains, loadPictures, selectFrames, stripCountFor } from './exporter.js';
-import { createOverlay, INTRO_SECONDS, OUTRO_SECONDS } from './overlay.js';
+import { createOverlay, videoSize, INTRO_SECONDS, OUTRO_SECONDS } from './overlay.js';
 import { activeElapsed } from './recorder.js';
 import { saveVideo, canPickSaveLocation } from './save.js';
 import { escapeHtml, formatDuration, fileStamp } from './ui.js';
@@ -103,8 +103,10 @@ export class Review {
     const { main, total } = exportSeconds(session, settings.length, this.options());
     const end = session.stoppedAt ?? session.startedAt;
     const short = main < settings.length;
+    const video = videoSize(settings.design, session);
+    const vertical = settings.design === 'vertical';
     el.summary.textContent =
-      `${formatDuration(activeElapsed(session, end))} の撮影から、${Math.round(total)}秒（${session.width}×${session.height}）の動画を作ります。` +
+      `${formatDuration(activeElapsed(session, end))} の撮影から、${Math.round(total)}秒（${video.width}×${video.height}）の動画を作ります。` +
       (short ? ' 撮影が短いため、設定した長さより短くなります。' : '');
 
     el.exportButton.hidden = Boolean(this.result);
@@ -124,8 +126,8 @@ export class Review {
       radio.checked = radio.value === this.posterAt;
     }
     el.chip.textContent = `書き出しのイメージ（${POSTER_LABELS[this.posterAt]}）`;
-    el.clockPositions.forEach((r) => (r.disabled = this.exporting || !settings.clock));
-    el.introTitle.disabled = this.exporting || !(settings.intro || settings.outro);
+    el.clockPositions.forEach((r) => (r.disabled = this.exporting || !settings.clock || vertical)); // 縦型は位置が決まっている
+    el.introTitle.disabled = this.exporting || !(settings.intro || settings.outro || vertical); // 縦型は題名をずっと出す
     for (const input of [el.deflicker, el.clock, el.intro, el.outro]) input.disabled = this.exporting;
 
     this.updatePoster(session);
@@ -148,15 +150,17 @@ export class Review {
     const gains = (settings.deflicker ? deflickerGains(chosen) : chosen.map(() => 1)).slice(...(posterAt === 'middle' ? [middle, middle + 1] : []));
     const stripCount = posterAt === 'outro' ? stripCountFor(settings.design, size.width, size.height) : 0;
     const pictures = await loadPictures(this.store, frames, gains, { ...size, stripCount });
-    const overlay = await createOverlay({ design: settings.design, session, title: settings.introTitle, ...size, pictures });
+    const video = videoSize(settings.design, size);
+    const overlay = await createOverlay({ design: settings.design, session, title: settings.introTitle, ...video, pictures, clock: settings.clock });
     if (key !== this.posterKey) return; // 待っている間に設定が変わった
 
     const canvas = this.posterCanvas;
-    canvas.width = size.width;
-    canvas.height = size.height;
+    canvas.width = video.width;
+    canvas.height = video.height;
     const ctx = canvas.getContext('2d');
     if (posterAt === 'intro') overlay.drawIntro(ctx, INTRO_STILL);
     else if (posterAt === 'outro') overlay.drawOutro(ctx, OUTRO_SECONDS);
+    else if (overlay.drawFrame) overlay.drawFrame(ctx, pictures.first, frames[0].t, activeElapsed(session, frames[0].t));
     else {
       ctx.drawImage(pictures.first, 0, 0);
       if (settings.clock) overlay.drawClock(ctx, frames[0].t, activeElapsed(session, frames[0].t), settings.clockPosition);

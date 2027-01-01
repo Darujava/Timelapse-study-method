@@ -100,6 +100,16 @@
   overflow: hidden;
 }
 
+/* 名前の長さに合わせて幅を分ける（選んだ印が付いても折り返さない） */
+.segmented-fit {
+  grid-auto-columns: auto;
+}
+
+.segmented-fit .segment span {
+  padding: 0 var(--space-1);
+  white-space: nowrap;
+}
+
 .segment {
   position: relative;
   display: flex;

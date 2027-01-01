@@ -1,76 +1,12 @@
 // 鈴鹿サーキットのまわり：林・畑・町の広がりは、衛星写真から作られた土地の地図（ESA WorldCover）のとおりに置く
 import { THREE, group, instanced, mat, rng } from './kit.js';
-import { box } from './monument-kit.js';
-import { place, unit } from './scenery-kit.js';
+import { unit } from './scenery-kit.js';
 import { pack, raw, windows } from './europe-kit.js';
-import { fields, onPlots, parked } from './circuit-base.js';
+import { fields, onPlots, parked, works } from './circuit-base.js';
+import { COVER } from './land-cover.js';
 
-// 1文字が 0.2 四方。T：木、c：畑、b：建物や舗装、s：土、w：水、.：草
-const COVER = [
-  'bbccTTTwwwwwTTbbbbbbbbbTTTTT.TTTTTbbTTcTTT.bbTTTcTcccccccTTT',
-  'bbccTTTTwwwwTTTbbbbbbb.bT....TTTTTTTTccTTT.bbbTTccccccbccTbT',
-  'bcccTTTTwwwwwTTTbbbbbbbbb...bTTTTTTTcccc..bTTbbccccccbbbcTcb',
-  'bcccTTTTTwwwwTTTbbbbbbbbTTbbTTbTTTTTcc.ccbcTbbb.cTTccbbbccTb',
-  'ccccTTTTTTwwwwTTT..bbbbbTTbbbTTTTTTTTTTTbbcccbbbcTTTcccTccTT',
-  'cccccTTbTTTTwwTTT.TbbbbbTTbbbTTTTTTbT...bbbb.TTcbbTTccc.cccT',
-  'ccccTTTbbTbTTwTTT.TTbbbbTT.bTTTbTTbbTb.bbbbbTTTcbbbTTc..TccT',
-  'ccccTTTbT...T..TTTTTTbbbTT.bbTTbTbbbbbbb..b.T.cc.bbTTwTTTTcc',
-  'cccTTTTcb.TTT...TTTTTbbbbbbbbTTTTbbbbbbTT.b...Tc..bTTwwTTTTc',
-  'cccbTTTcTTTTTTT..TTTTTbbbbbbbbTbbbTTbbbb..b......cbbb.wTTTTT',
-  'cccbbTTTTbbTTTT.T..TTTbbbbbbbbTTTbTbbbbbb.b.ss.Tccc.bcTT.sTT',
-  'ccccbTTTTbbbTTT.TT..TTTbbbbbbbbTbbbbbbbbbbbbs.cccccccccTTcTT',
-  'cccbsTTTTbTTTTTTTTTTTTTbbbbbbbbbbbbbbbbbbbb.bbbTTcccccccccTT',
-  'cccb..bbTTTTTTTTTTTTT.TTbbbTbbbbbbbbbbbbbbbbbbbbbTTcccbccTTT',
-  'cccb.bbTTTbbbTTTT.TTT.TTbbbbbbbbbbbbbbbbbbbbbbTcbbbTcccccccc',
-  'bbbbsbbbbbbbbTTTTTTTTTTbbbbbbbbbbbbbbbbbbbbbbbb..bbTTwcbTTcc',
-  'ccbbbbbbbbbbTTTTTTTbTTTT.bbbbbbbbbbbbbbbbwTbbbb.bbbTwTTTTTTc',
-  'ccccbbbbbbbTTbbbTTTTTTTTTTbbbbbbbbbbbbbbbwwbb...bbbTTTTTTTcc',
-  'ccccTTbTTTTTbbssTTTbTTTTTTTbbbbbbbbbbbbbbTbb...bbTTTTTT.TTTc',
-  'TTc.wTTTTTTT..ssTTbbbTTTTTTbbbbbbbbbbbbbbbbbbbbbTTTTTTT.TTTT',
-  'TTTwwwTTTTTTTTsssTbbbTTTTTbbbbbbbbbbbbbbbbTTTTTTbTTTTTTTTTTT',
-  'TTTwwTTTTTTTTTsssTbbbbTTTTbbbbbbbbbbbbbTTTTTbbbbbbTTTTTTTTTT',
-  'TTTwwTTbTTbbbbbbsTbbbbbbTTbbbbbTTbbbbbbTTTbbbbbbbbbTTTTTTTTT',
-  'TTTwwwTbbbbbbbbbbbbbbb..TTbbbbTTTbbbbTTTbbbbbbbbbbbbsssss.bT',
-  'TTTwwcccbbbbbbbTbbbTb...TTbbbbbbTTbTTTTTbbTTbbbbbbbbbsssssbT',
-  'TTTwwccccTTTTTTTbbbbbb...TTbbbbbcTTTTbbbbbTTTbbbbbsssbsb..b.',
-  'TbwwTTTccTTTTTTc.bbbbbbbb.TbbbbbTTTTbbbbbTTTTTbbbbsssbbbbbbT',
-  'bbwwTTTTcTTTbbT.bbbbbbbbb.bbbbbbTbbbbbbbbbbbbTbbbbbsbbbbbbbT',
-  'bbwwTTTTTcTbbTTTc...bbbbb...bbTTTsTbbbbbbTbbbTbbbbbbbbbbbbbT',
-  'TcwTTTTTTcTTbbbT....bbbbbbbbbb.TsTTbbbbbbTTTTbbbbbTTbbbbbb.T',
-  'cbcTTT.TTbwwTTbbTTT.bbTTTbbb.b.TT.T...bbbbTbbbbbbTTT..cc.ccc',
-  'bbcTTc.TTbTTwwTTTTTTbbbTTbbb.b.bTs.ccsbcbbbbbbbb.TTccccccccb',
-  'bccTT.TTs.TTTTTTTT.TbTTTT...b.bb.sss.sccccbbbbs...cccccccccb',
-  'bTcTTcTTbbbsTTTTTTTTT.TTTTTbbbb..sss.ccccccbbbs..ccccccccccc',
-  'bTcTT.cbbbssTTTTTT.TT.bTTTTTbbTT.ssssscccccbbcccccccccTccccT',
-  'b.ccT....TTTTTTTTTTTTbbTTTTbbTTTTs..ss.ccccbbccccccccbbbbTTT',
-  'b.ccTT...TTTTTTTTTT.TbbTTTbbTTTcc.ssss.ccccbccccccccbbbbbbbb',
-  '..TTT.b...TTT..TTTTcc.TTTTTbbTTTccsss.ccccbcccc.ccccbbbbbbbb',
-  '..TTccb....ccc.ccc.TTbTT.TTbbb.TTccss.ccccbbcccccccTTbbbbbbb',
-  'cTbTcbb..sTTTbbbc.TTTbTTbTTbbbbbTcc..ccccbccccbbbb.TTbbbbbbb',
-  'bTTTTbbb..TTTbbbbTTbbbTTTT.bb..bTTccccccbbbcccccccbbbbbbbbbb',
-  'bbbTccbbTTTbbbbbbbbTTTbbbTbbb...TcTccccccbbcccccccbbbbbbbbbb',
-  'c..bTTbTTTbbbbbbbTTTTTTbbbbbbbbbTTTTccbcccccccccccbb...bbbbT',
-  '...bbTTTTTbbbbbTTTTwTTTTTTTTTTbbTTTTbbcccccccccccccbTT.bbTTT',
-  's..bcTTTT.bbbbbTTTTwTTTTTTTTTTTTTTTTcccccccccccTTTccTTcbbTTT',
-  '...TT.bTTbbbbbTTTwwTTTccccccTTTTbb..ccccccccTTTTTTTbTccbsTTT',
-  'T.b..TbbbTT.TTTTTTTTTTTcTTTTTTTTbbb.cccccccssTTTTTTccccb.ccc',
-  'TTb...bbTTTTTTTTTTTTTTTcTTTbbbbbTccccccbbbbssTTTTTTccccccccc',
-  'TTb..TcTTTTTTTTTTTTTTT.cTTTbbbbbbccwwTwbbbbbsbTTTTTbbbb...cb',
-  'T....ccTTTTTTTTTTTTTTTTTTTTTbbbbbbTTTbbbbbbbbbTTTTTTbcbTTcbb',
-  'bTc.TTTTTTTTTTTTTTTTTTTTTTTTTbbbbbTTbbbbbbbTTTTTTTTccbbTTTTb',
-  'bcccTTTTTTTcTTTTTTTTTTTTTTTTTbbbbbTTbbbbbbTTTTTTT.cccbbbcbcT',
-  '.cccTTTTTTTcTTTTcTTTTTTTTTTTTbbbbbTTbbbbsTTTTTTTTccccbbbbbbb',
-  'bbTcccTTTTTTTTTTTcTTTTTTTTTTbbbbbbTTbbbbTTTTTTTTTTbcccbbbbbb',
-  'bTTTTcTTTTTTTTTTTcccTcTTTTTTbbbbbbbTTbbTTTTTTTTTTTTbccbbbbbb',
-  'bT.TTTTTTTTTTTTTTTTTcccTTTTTbbbbbbbbsTTTTTTTTTTTTTTT.cbbbbbb',
-  'bccTTTTTTTTTTTTTTTTcTcTTTT.TT.bbbbbbsTTTTTTTTTTTTTTTTbbbbbbb',
-  'wwccTTTTTTTTTTTTTTTTTTTTTTT.TbbbTTTTTTTTTTTTTTTTTTTTTbbbbbbb',
-  'wwwccTTTTTTTTTTTTTTTTTTTTTT.TTTTTTTTTTTTTTTTTTTTwTTTTbbbbbbb',
-  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTccTbcbccbbb',
-];
-export const coverAt = (x, z) => COVER[Math.max(0, Math.min(59, Math.floor((z + 6) * 5)))][Math.max(0, Math.min(59, Math.floor((x + 6) * 5)))];
-// まわりも木なら 1 に近い
-export const woodiness = (x, z) => [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]].filter(([a, b]) => coverAt(x + a, z + b) === 'T').length / 5;
+const { at: coverAt, woodiness } = COVER.suzuka;
+export { woodiness };
 
 // 南を通るバイパス道路と、そこから分かれる道
 const ROADS = [
@@ -138,18 +74,7 @@ export function town(track, { taken }, busy, pane) {
     }
   });
   g.add(raw(strip, mat('#5f6264', { surface: 'stone', side: THREE.DoubleSide })), instanced(unit, mat('#e6e6e0'), dashes), instanced(unit, mat('#fffcfd', { roughness: 0.4 }), cars));
-  // 工場と倉庫
-  for (const [x, z, w, d, h, t, roof] of WORKS) {
-    const low = Math.min(...[-1, 1].flatMap((a) => [-1, 1].map((b) => land(x + (a * w * Math.cos(t)) / 2 + (b * d * Math.sin(t)) / 2, z - (a * w * Math.sin(t)) / 2 + (b * d * Math.cos(t)) / 2))));
-    const f = place(group(), x, low - 0.02, z, t);
-    f.add(box(w, h, d, mat('#d5d9da'), 0, 0, 0), box(w + 0.02, 0.02, d + 0.02, mat(roof), 0, h, 0));
-    const bits = [];
-    for (let i = 0, n = Math.round(d / 0.12); i < n; i++) bits.push({ position: [0, h + 0.026, ((i + 0.5) / n - 0.5) * d], scale: [w * 0.9, 0.014, 0.022], color: '#c3c9cc' });
-    for (let i = 0, n = Math.round(w / 0.16); i < n; i++) bits.push({ position: [((i + 0.5) / n - 0.5) * w, h * 0.36, d / 2 + 0.004], scale: [0.09, h * 0.58, 0.012], color: i % 3 ? '#8b969c' : '#5f7f9c' });
-    bits.push({ position: [0, h * 0.86, 0], scale: [w + 0.006, h * 0.1, d + 0.006], color: '#6f93ad' });
-    f.add(instanced(unit, mat('#fffcfc'), bits));
-    g.add(f);
-  }
+  g.add(works(track, WORKS));
   // 太陽光パネル
   const [sx, sz, sw, sd, st] = SOLAR;
   const panels = [];

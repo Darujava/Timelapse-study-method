@@ -90,7 +90,7 @@ python3 -m http.server 8000
 - 「万博の公園」の道・池・森・建物の形：© OpenStreetMap contributors（ODbL）。塔は公表されている大きさをもとにした模型。
 - 「三宮の街」の建物・鉄道・道路の形と高さ：© OpenStreetMap contributors（ODbL）。座標は島の中心からのメートルに直してあります。
 - 「駅前の街」の建物の形：国土交通省 Project PLATEAU の3D都市モデル（建築物 LOD2、2024年度版）を加工して作成。広場・道路・電停の位置は © OpenStreetMap contributors（ODbL）。座標は島の中心からのメートル（建物はデシメートル）に直してあります。
-- 「鈴鹿サーキット」「モナコ市街地コース」「シルバーストン・サーキット」「スパ・フランコルシャン」のコースの形：motorsport-track-atlas（tobi/track-atlas）のデータを加工して作成。© OpenStreetMap contributors（ODbL 1.0）。道幅・車・高低差は、島の大きさで見やすいように強めてあります。鈴鹿のまわりの林・畑・町の場所は © ESA WorldCover project 2021（CC BY 4.0）の土地の地図を粗くして使っています。
+- 「鈴鹿サーキット」「モナコ市街地コース」「シルバーストン・サーキット」「スパ・フランコルシャン」のコースの形：motorsport-track-atlas（tobi/track-atlas）のデータを加工して作成。© OpenStreetMap contributors（ODbL 1.0）。道幅・車・高低差は、島の大きさで見やすいように強めてあります。鈴鹿とシルバーストンのまわりの林・畑・町の場所は © ESA WorldCover project 2021（CC BY 4.0）の土地の地図を粗くして使っています。
 - 「学び舎」の建物の形：国土交通省 Project PLATEAU の3D都市モデル（建築物 LOD0/1）を加工して作成。敷地・運動場・テニスコートの輪郭は © OpenStreetMap contributors（ODbL）。座標は敷地の中心からのメートルに直し、緯度・経度は含めていません。
 
 ## 更新するとき（キャッシュ対策）

@@ -4,7 +4,8 @@ import { fbm3, grass, roundOutline, smooth } from './nature.js';
 import { box, scatter, trees } from './monument-kit.js';
 import { balloons, birds, burst, fireworks, float, flock, place, unit } from './scenery-kit.js';
 import { cottages, glow, lampposts, light, pack, raw, sheep } from './europe-kit.js';
-import { CircuitWorld, bigScreens, boards, camp, fields, flags, gantry, gravelOf, grid, hedges, kerbsOf, lay, meadow, onPlots, onlookers, parked, pits, race, rails, standPlots, stands, surfaceOf } from './circuit-base.js';
+import { COVER } from './land-cover.js';
+import { CircuitWorld, bigScreens, boards, camp, fields, flags, gantry, gravelOf, grid, hedges, kerbsOf, lay, meadow, onPlots, onlookers, parked, pits, race, rails, standPlots, stands, surfaceOf, works } from './circuit-base.js';
 import { getWorld } from './worlds.js';
 
 const SEED = 121;
@@ -19,15 +20,35 @@ const course = () => (track ??= lay('silverstone', {
 }));
 
 // 昔の滑走路。コースの内側に残る、色のあせた長い舗装。[x, z, 幅, 奥行き, 向き, 色, 畝の色, 畝の数, 質感]
-const RUNWAYS = [[-2.0, 1.15, 2.5, 0.2, 0.42, '#8b8d88', '', 0, 'stone'], [-1.75, 1.35, 2.0, 0.17, -0.95, '#96978f', '', 0, 'stone'], [2.55, -1.95, 1.7, 0.18, 1.1, '#8b8d88', '', 0, 'stone']];
+const RUNWAYS = [[-1.3, 1.5, 3.3, 0.2, 0.73, '#8b8d88', '', 0, 'stone'], [-1.1, 0.42, 2.1, 0.17, 0.06, '#96978f', '', 0, 'stone'], [2.5, -0.95, 1.5, 0.18, 0.83, '#8b8d88', '', 0, 'stone']];
+// 南に広がる大きな畑と、羊のいる牧草地
 const CROPS = [
-  [3.1, 1.75, 1.15, 0.85, 0.5, '#b9a65a', '#c9b566', 9], [2.35, 2.85, 1.2, 0.85, 0.5, '#6c8a3e', '#7b9a48', 9], [1.1, 2.75, 0.95, 0.8, 0.5, '#d3bd4a', '#e0cb52', 8],
-  [3.75, 3.0, 0.95, 0.8, 0.5, '#70552f', '#7e6238', 7], [1.5, 4.0, 1.3, 0.8, 0.5, '#b9a65a', '#c9b566', 8], [-0.1, 3.75, 1.1, 0.9, 0.5, '#5f8038', '', 0, 'grass'],
-  [-3.2, -2.75, 1.2, 0.85, 0.5, '#d3bd4a', '#e0cb52', 9], [-2.05, -3.55, 1.2, 0.85, 0.5, '#6c8a3e', '#7b9a48', 9], [-1.95, -2.2, 0.95, 0.75, 0.5, '#5f8038', '', 0, 'grass'],
+  [-0.75, 4.35, 2.1, 1.15, 0.12, '#8a6a42', '#977650', 12], [2.45, 3.25, 1.75, 1.05, 0.25, '#b9a65a', '#c9b566', 11], [2.3, 4.55, 1.6, 0.95, 0.25, '#6c8a3e', '#7b9a48', 10],
+  [4.15, 2.65, 1.25, 1.25, 0.25, '#8a6a42', '#977650', 11], [3.55, 1.55, 0.9, 0.62, 0.25, '#5f8038', '', 0, 'grass'],
 ];
-const LOTS = [[-4.55, -1.6, 0.9, 0.62, 1.1, '#7a8350', '', 0, 'grass'], [4.55, 0.35, 0.95, 0.6, 1.4, '#7a8350', '', 0, 'grass'], [-1.3, 0.35, 1.0, 0.45, -0.25, '#77797a', '', 0, 'stone']];
+const LOTS = [[-3.0, -1.95, 1.35, 1.0, 0.72, '#6f7172', '', 0, 'stone'], [-2.2, -3.05, 1.35, 0.95, 0.72, '#6f7172', '', 0, 'stone'], [1.0, -5.0, 1.1, 0.42, -0.1, '#7a8350', '', 0, 'grass'], [-0.55, 1.5, 0.5, 0.5, 0.73, '#77797a', '', 0, 'stone']];
+// 北西の工場と、昔のピットのまわりの建物
+const WORKS = [
+  [-4.65, -1.2, 0.5, 0.45, 0.16, 0.72, '#eceeee'], [-4.45, -2.0, 0.5, 0.45, 0.16, 0.72, '#dfe3e4'], [-3.85, -3.3, 0.65, 0.45, 0.17, 0.72, '#eceeee'], [-3.2, -4.05, 0.6, 0.45, 0.16, 0.72, '#cfd4d6'],
+  [-1.05, -2.6, 0.3, 0.55, 0.14, 0.5, '#eceeee'],
+  [2.3, -3.55, 0.95, 0.2, 0.14, -0.5, '#dfe3e4'], [2.5, -2.85, 0.5, 0.4, 0.13, -0.5, '#e8dcb8'],
+];
 const PLOTS = [...RUNWAYS, ...CROPS, ...LOTS];
-const inPlot = onPlots(PLOTS);
+const inPlot = onPlots([...PLOTS, ...WORKS.map(([x, z, w, d, , t]) => [x, z, w, d, t])]);
+// カート場の細いコース
+const KART = new THREE.CatmullRomCurve3([[-0.05, 2.75], [0.5, 2.62], [1.05, 2.5], [1.2, 2.75], [0.85, 2.9], [0.95, 3.15], [0.6, 3.3], [0.35, 3.0], [0.05, 3.3], [-0.2, 3.1]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getPoints(80);
+const onKart = (x, z) => KART.some((p) => Math.hypot(p.x - x, p.z - z) < 0.14);
+function kart() {
+  const { land } = course();
+  const pos = [];
+  const row = (i) => {
+    const [a, p, b] = [KART[(i + 79) % 80], KART[i % 80], KART[(i + 1) % 80]];
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    return [-0.045, 0.045].map((s) => { const [x, z] = [p.x - ((b.z - a.z) / d) * s, p.z + ((b.x - a.x) / d) * s]; return [x, land(x, z) + 0.03, z]; });
+  };
+  for (let i = 0; i < 80; i++) { const [a, b] = [row(i), row(i + 1)]; pos.push(...a[0], ...a[1], ...b[1], ...a[0], ...b[1], ...b[0]); }
+  return raw(pos, mat('#5f6264', { surface: 'stone', side: THREE.DoubleSide }));
+}
 
 // 滑走路の白い線
 function markings() {
@@ -76,15 +97,16 @@ function wing() {
 function hangars() {
   const { land } = course();
   const g = group();
-  for (const [x, z, t] of [[0.25, -2.6, 0.5], [0.75, -2.35, 0.5], [-0.75, 0.95, 0.3]]) {
+  for (const [x, z, t] of [[0.25, -2.6, 0.5], [0.75, -2.35, 0.5]]) {
     const h = place(group(), x, land(x, z) - 0.02, z, t);
     const roof = mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.5, 20, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), mat('#7d8a78', { surface: 'stone' }), 0, 0.03, 0);
     roof.scale.y = 0.85;
     h.add(roof, box(0.38, 0.05, 0.5, mat('#9a9d92')), box(0.26, 0.12, 0.01, mat('#5b6660'), 0, 0.02, 0.252));
     g.add(h);
   }
-  const farms = [[3.95, 1.05, 0.3, 0.17, 0.15, 0.5], [3.7, 0.9, 0.2, 0.14, 0.12, 2.0], [0.65, 3.4, 0.28, 0.17, 0.15, 0.4], [-2.75, -3.85, 0.3, 0.17, 0.15, 0.8], [-3.0, -3.6, 0.2, 0.14, 0.11, 2.3]];
+  const farms = [[4.45, 1.35, 0.3, 0.17, 0.15, 0.5], [4.15, 1.2, 0.2, 0.14, 0.12, 2.0], [-2.6, 4.15, 0.28, 0.17, 0.15, 0.4], [-2.4, 3.85, 0.2, 0.14, 0.11, 1.9]];
   g.add(cottages(farms.map(([x, z, w, d, h, t], i) => [x, z, w, d, h, t, ['#b5694c', '#c9b48c', '#a85f46'][i % 3], ['#6a4a40', '#7a5a4a'][i % 2], land(x, z) - 0.01]), { pane, pitch: 0.55, floors: 0.1 }));
+  g.add(works(course(), WORKS));
   return pack(g);
 }
 
@@ -112,14 +134,13 @@ export default class Silverstone extends CircuitWorld {
     const { half, land, away } = t;
     const near = [[0.01, 0.5, 0.95], [0.05, 0.5, 0.95]].map(([u, s, r]) => { const p = t.at(u, s); return [p.x, p.z, r]; });
     const open = (x, z) => away(x, z) > half + 0.34 && !inPlot(x, z) && !onStand(x, z) && near.every(([a, b, r]) => Math.hypot(x - a, z - b) > r * 0.8);
-    const copse = (x, z) => fbm3(x * 0.9, 4, z * 0.9, 3) > 0.06 || away(x, z) > 1.5;
     const ring = [0.02, 0.07, 0.13, 0.2, 0.28, 0.36, 0.44, 0.5, 0.57, 0.66, 0.74, 0.82, 0.9, 0.96];
     const tone = ['#27407c', '#f4f2ea', '#c8302c'];
     const herd = rng(44);
     super(scene, getWorld('silverstone').stages, {
       island: islandBase({ seed: SEED, top: SOIL[0], top2: SOIL[1], surface: 'soil', rock: '#8d8674' }),
       ground: meadow(t, { seed: SEED, base: SOIL, colors: ['#6f8a3e', '#567434', '#869a4e'] }),
-      runway: group(0, 0, 0, fields(t, RUNWAYS), markings()),
+      runway: group(0, 0, 0, fields(t, RUNWAYS), markings(), kart()),
       road: surfaceOf(t),
       gravel: gravelOf(t, { wide: 0.36 }),
       kerbs: kerbsOf(t, { colors: ['#c8322c', '#f1efe9'] }),
@@ -131,11 +152,11 @@ export default class Silverstone extends CircuitWorld {
       barriers: rails(t, [[0.1, 0.16, -0.42], [0.23, 0.34, -0.34], [0.4, 0.45, -0.42], [0.46, 0.53, -0.28], [0.54, 0.62, -0.44], [0.7, 0.85, -0.38], [0.87, 0.94, -0.44]]),
       stands: stands(t, SEATS_A),
       national: stands(t, SEATS_B),
-      woods: trees(scatter(190, { seed: 127, radius: 5.5, size: [0.12, 0.2], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => open(x, z) && copse(x, z) }), { seed: 6, colors: ['#557534', '#64843e', '#49672e', '#728e46'] }),
+      woods: trees(scatter(130, { seed: 127, radius: 5.5, size: [0.11, 0.17], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => open(x, z) && !onKart(x, z) && COVER.silverstone.woodiness(x, z) > 0.55 }), { seed: 6, colors: ['#557534', '#64843e', '#49672e', '#728e46'] }),
       farms: hangars(),
       boards: boards(t, [[0.005, 0.07, -0.17], [0.25, 0.33, -0.2], [0.47, 0.52, -0.18], [0.57, 0.61, -0.2], [0.76, 0.84, 0.2], [0.91, 0.94, -0.18]]),
-      lawn: group(0, 0, 0, grass(roundOutline(SEED), { seed: SEED, count: 1500, height: 0.065, heightAt: land, colors: ['#7f9648', '#6a853c', '#94a058'], avoid: (x, z) => Math.hypot(x, z) > 5.35 || away(x, z) < half + 0.2 || inPlot(x, z) }), sheep(Array.from({ length: 22 }, (_, i) => { const [x, z] = i % 2 ? [-0.1 + (herd() - 0.5) * 0.8, 3.75 + (herd() - 0.5) * 0.6] : [-1.95 + (herd() - 0.5) * 0.65, -2.2 + (herd() - 0.5) * 0.5]; return [x, land(x, z) + 0.02, z, herd() * 6]; }), { s: 0.5 })),
-      camp: camp(t, [[-3.9, 4.0, 0.6, 46], [4.6, -1.3, 0.45, 40], [-0.9, -4.75, 0.55, 40], [4.3, 2.0, 0.35, 20]]),
+      lawn: group(0, 0, 0, grass(roundOutline(SEED), { seed: SEED, count: 1500, height: 0.065, heightAt: land, colors: ['#7f9648', '#6a853c', '#94a058'], avoid: (x, z) => Math.hypot(x, z) > 5.35 || away(x, z) < half + 0.2 || inPlot(x, z) || onKart(x, z) }), sheep(Array.from({ length: 22 }, (_, i) => { const [x, z] = [3.55 + (herd() - 0.5) * 0.7, 1.55 + (herd() - 0.5) * 0.4]; return [x, land(x, z) + 0.02, z, herd() * 6]; }), { s: 0.5 })),
+      camp: camp(t, [[4.5, 0.65, 0.4, 46], [3.8, -3.7, 0.4, 36], [-4.4, 2.5, 0.35, 30]]),
       screens: bigScreens(t, [[0.02, -0.9], [0.37, 0.42], [0.53, 0.4], [0.68, 0.4], [0.88, 0.42]]),
       cars: race(t, { lap: 28 }),
       fans: onlookers(t, [[0.11, -0.46, 26, 0.8], [0.27, -0.42, 26, 1.1], [0.6, -0.5, 30, 1.2], [0.75, -0.44, 24, 1.1], [0.85, -0.5, 20, 0.8], [0.93, -0.5, 20, 0.8]]),

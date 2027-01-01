@@ -1,6 +1,7 @@
 // サーキットの組み立て：コースと地形、ピット、スタンド、スタートの門、走る車たち
 import { THREE, StagedWorld, ambience, group, instanced, mat, mesh, rng } from './kit.js';
 import { clumpGeometry, fbm3, leafMat, smooth } from './nature.js';
+import { box } from './monument-kit.js';
 import { people, place, terrain, unit } from './scenery-kit.js';
 import { glow, light, pack, raw } from './europe-kit.js';
 import { CIRCUITS } from './circuits-data.js';
@@ -367,4 +368,21 @@ export function camp(track, list, seed = 21) {
     (i % 3 ? domes : tents).push({ position: [px, track.land(px, pz) + (i % 3 ? 0 : s * 0.5), pz], rotation: [0, r() * 6, 0], scale: i % 3 ? [s, s * 0.8, s * 1.25] : [s * 1.3, s, s * 1.3], color });
   }
   return group(0, 0, 0, instanced(new THREE.ConeGeometry(1, 1, 4), mat('#fffefa'), tents), instanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#fffefb'), domes));
+}
+// 工場や倉庫。list：[x, z, 幅, 奥行き, 高さ, 向き, 屋根の色]
+export function works(track, list) {
+  const { land } = track;
+  const g = group();
+  for (const [x, z, w, d, h, t, roof] of list) {
+    const low = Math.min(...[-1, 1].flatMap((a) => [-1, 1].map((b) => land(x + (a * w * Math.cos(t)) / 2 + (b * d * Math.sin(t)) / 2, z - (a * w * Math.sin(t)) / 2 + (b * d * Math.cos(t)) / 2))));
+    const f = place(group(), x, low - 0.02, z, t);
+    f.add(box(w, h, d, mat('#d5d9da'), 0, 0, 0), box(w + 0.02, 0.02, d + 0.02, mat(roof), 0, h, 0));
+    const bits = [];
+    for (let i = 0, n = Math.round(d / 0.12); i < n; i++) bits.push({ position: [0, h + 0.026, ((i + 0.5) / n - 0.5) * d], scale: [w * 0.9, 0.014, 0.022], color: '#c3c9cc' });
+    for (let i = 0, n = Math.round(w / 0.16); i < n; i++) bits.push({ position: [((i + 0.5) / n - 0.5) * w, h * 0.36, d / 2 + 0.004], scale: [0.09, h * 0.58, 0.012], color: i % 3 ? '#8b969c' : '#5f7f9c' });
+    bits.push({ position: [0, h * 0.86, 0], scale: [w + 0.006, h * 0.1, d + 0.006], color: '#6f93ad' });
+    f.add(instanced(unit, mat('#fffcfc'), bits));
+    g.add(f);
+  }
+  return g;
 }

@@ -5,7 +5,7 @@ import { Review } from './review.js';
 import { Dial, remainingText } from './dial.js';
 import { WorldCard } from './world/card.js';
 import { MiniWindow } from './mini.js';
-import { DESIGN_NAMES } from './overlay.js';
+import { DESIGN_NAMES, videoSize } from './overlay.js';
 import { getWorld } from './world/worlds.js';
 import * as dashboardSync from './dashboard-sync.js';
 import { startWorldSync, syncNow } from './world/sync.js';
@@ -251,7 +251,10 @@ function render() {
   el.layout.dataset.mode = reviewing ? 'review' : 'record';
   el.settingsToggle.hidden = reviewing;
   el.settingsTitle.textContent = reviewing ? '書き出しの設定' : '撮影の設定';
-  if (reviewing) el.previewFrame.style.aspectRatio = `${s.width} / ${s.height}`;
+  const video = reviewing ? videoSize(settings.design, s) : null;
+  // 縦長の動画は、画面の高さに収まる幅にする
+  el.previewFrame.style.width = video && video.height > video.width ? `min(100%, calc(72vh * ${video.width} / ${video.height}))` : '';
+  if (video) el.previewFrame.style.aspectRatio = `${video.width} / ${video.height}`;
   else fitPreviewToVideo();
 
   // 撮影ボタン

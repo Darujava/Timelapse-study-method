@@ -4,12 +4,14 @@ import { clumpGeometry, fbm3, grass, leafMat, roundOutline, smooth } from './nat
 import { box, scatter, trees } from './monument-kit.js';
 import { birds, burst, fireworks, flock, people, place, unit } from './scenery-kit.js';
 import { glow, lampposts, lattice3, light, pack } from './europe-kit.js';
-import { CircuitWorld, bigScreens, boards, fields, flags, gantry, gravelOf, grid, kerbsOf, lay, meadow, onPlots, onlookers, parked, pits, race, rails, standPlots, stands, surfaceOf } from './circuit-base.js';
+import { CircuitWorld, bigScreens, boards, flags, gantry, gravelOf, grid, kerbsOf, lay, meadow, onPlots, onlookers, pits, race, rails, standPlots, stands, surfaceOf } from './circuit-base.js';
+import { farmsAndLots, surroundings, town, woodiness } from './suzuka-around.js';
 import { getWorld } from './worlds.js';
 
 const SEED = 101;
 const SOIL = ['#6d8442', '#557038'];
 const lamp = glow('#efe6d2', 0.6);
+const pane = glow('#4f5d68', 0.25);
 const neon = glow('#f3ede0', 0.5);
 const OVER = [0.8385, 0.857]; // 上を通る橋
 // 高低差は約40m。1コーナーの先がいちばん低く、スプーンの出口がいちばん高い
@@ -25,14 +27,6 @@ const course = () => (track ??= lay('suzuka', {
 const PARK = [[-0.15, -4.15], [0.75, -4.55], [1.55, -4.5], [-0.95, -3.85], [-1.55, -4.15]];
 const WHEEL = [0.2, -4.35];
 const inPark = (x, z) => z < -3.35 && x > -2.2 && x < 2.1 && Math.hypot(x, z) < 5.5;
-
-// 南に広がる田んぼと茶畑、駐車場。[x, z, 幅, 奥行き, 向き, 色, 畝の色, 畝の数]
-const PADDY = [];
-for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) PADDY.push([1.35 + i * 0.66 - j * 0.1, 1.3 + j * 0.56 + i * 0.1, 0.6, 0.49, -0.12, ['#7d9a52', '#6f8f4a', '#8aa35a'][(i + j * 2) % 3], ['#88ab55', '#7a9f4b', '#99b560'][(i + j) % 3], 7]);
-const TEA = [[-0.55, 3.1, 1.05, 0.72, 0.5, '#5d5a3c', '#3f6a34', 8], [0.45, 3.65, 0.95, 0.7, 0.35, '#5d5a3c', '#477339', 8], [-1.35, 3.85, 0.9, 0.6, 0.6, '#5d5a3c', '#3f6a34', 7]];
-const LOTS = [[1.9, -0.05, 1.1, 0.7, 0.5, '#6d6f70', '', 0, 'stone'], [-2.9, -2.9, 1.0, 0.7, 0.9, '#6d6f70', '', 0, 'stone'], [-2.2, -3.55, 0.8, 0.6, 0.9, '#6d6f70', '', 0, 'stone']];
-const PLOTS = [...PADDY, ...TEA, ...LOTS];
-const inPlot = onPlots(PLOTS);
 
 // ---- 立体交差 ----
 function crossover() {
@@ -179,13 +173,16 @@ const SEATS_B = [
 ];
 
 export default class Suzuka extends CircuitWorld {
-  static staticParts = ['island', 'road', 'gravel', 'crossover', 'start', 'pits', 'funfair', 'fields'];
+  static staticParts = ['island', 'road', 'gravel', 'crossover', 'start', 'pits', 'funfair', 'fields', 'town'];
   constructor(scene) {
     const t = course();
     const onStand = onPlots(standPlots(t, [...SEATS_A, ...SEATS_B]));
-    const { half, land, away, map } = t;
-    const clear = (gap) => (x, z) => away(x, z) > half + gap && !inPark(x, z) && !inPlot(x, z) && !onStand(x, z);
+    const { half, land, away } = t;
     const busy = [[0.03, 0.55, 1.4], [0.03, -0.75, 1.5], [0.97, -0.4, 0.5]].map(([u, s, r]) => { const p = t.at(u, s); return [p.x, p.z, r]; });
+    const filled = (x, z) => inPark(x, z) || onStand(x, z) || busy.some(([a, b, r]) => Math.hypot(x - a, z - b) < r * 0.7);
+    const around = surroundings(t, (x, z) => filled(x, z));
+    const inPlot = around.taken;
+    const clear = (gap) => (x, z) => away(x, z) > half + gap && !inPark(x, z) && !inPlot(x, z) && !onStand(x, z);
     const open = (x, z) => clear(0.28)(x, z) && busy.every(([a, b, r]) => Math.hypot(x - a, z - b) > r * 0.75);
     const ring = [0.02, 0.06, 0.1, 0.15, 0.22, 0.3, 0.38, 0.5, 0.57, 0.66, 0.72, 0.78, 0.9, 0.94, 0.98];
     const flagColors = ['#d8342c', '#f4f2ea', '#27509c', '#e2b63c'];
@@ -196,7 +193,7 @@ export default class Suzuka extends CircuitWorld {
       crossover: pack(crossover()),
       gravel: gravelOf(t, { wide: 0.34, skip: [[0.81, 0.915], [0.41, 0.46]] }),
       kerbs: kerbsOf(t, { skip: [[0.832, 0.863]] }),
-      woods: trees(scatter(260, { seed: 103, radius: 5.5, size: [0.12, 0.21], y: (x, z) => land(x, z) - 0.02, ok: open }), { seed: 4, colors: ['#4f7035', '#5f8040', '#43612f', '#6d8a45'] }),
+      woods: trees(scatter(190, { seed: 103, radius: 5.5, size: [0.1, 0.17], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => open(x, z) && woodiness(x, z) > 0.75 }), { seed: 4, colors: ['#4f7035', '#5f8040', '#43612f', '#6d8a45'] }),
       start: group(0, 0, 0, grid(t), gantry(t)),
       pits: pits(t, { side: 1, build: [-0.012, 0.062], floors: 2 }),
       mainStand: stands(t, SEATS_A),
@@ -204,11 +201,12 @@ export default class Suzuka extends CircuitWorld {
       boards: boards(t, [[0.004, 0.1, -0.16], [0.16, 0.19, 0.16], [0.345, 0.385, -0.2], [0.56, 0.62, -0.18], [0.755, 0.8, 0.18], [0.895, 0.925, -0.17]]),
       stands: stands(t, SEATS_B),
       screens: bigScreens(t, [[0.025, 0.72], [0.12, 0.45], [0.25, 0.45], [0.49, 0.3], [0.915, 0.3]]),
-      fields: group(0, 0, 0, fields(t, PLOTS), parked(t, LOTS)),
+      fields: farmsAndLots(t, around),
+      town: town(t, around, filled, pane),
       wheel: ferris(),
       funfair: funfair(),
       sakura: (() => {
-        const spots = scatter(46, { seed: 107, radius: 5.45, size: [0.13, 0.2], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => away(x, z) > half + 0.22 && away(x, z) < 1.1 && Math.hypot(x - 0.3, z + 2.6) < 2.6 && !onStand(x, z) && !inPark(x, z) && busy.slice(0, 2).every(([a, b, r]) => Math.hypot(x - a, z - b) > r * 0.6) });
+        const spots = scatter(46, { seed: 107, radius: 5.45, size: [0.13, 0.2], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => away(x, z) > half + 0.22 && away(x, z) < 1.1 && Math.hypot(x - 0.3, z + 2.6) < 2.6 && !onStand(x, z) && !around.taken(x, z) && !inPark(x, z) && busy.slice(0, 2).every(([a, b, r]) => Math.hypot(x - a, z - b) > r * 0.6) });
         const r = rng(3);
         return group(
           0, 0, 0,
@@ -223,13 +221,13 @@ export default class Suzuka extends CircuitWorld {
       lamps: lampposts(ring.map((u, i) => { const p = t.at(u, (i % 2 ? 1 : -1) * 0.25); return [p.x, land(p.x, p.z), p.z, 0.3]; }), lamp, { size: 0.8 }),
       complete: group(0, 0, 0, birds(8, [0.5, 3, 0], { color: '#f4f2ec', size: 0.45 }), fireworks([[-1.2, 2.9, -3.6, '#ffd27a'], [0.6, 3.5, -3.9, '#ff8a7a'], [1.8, 3, -3.2, '#9fd0ff']])),
     });
-    void map;
   }
 
   tick(minutes, time, moving) {
     super.tick(minutes, time, moving);
     const night = ambience.night;
     light(lamp, night && minutes >= this.unlockedAt('lamps'), '#ffdf9f', 1);
+    light(pane, night, '#ffc878', 0.8);
     light(neon, night, '#ffd6ef', 1.5);
     spin(this.parts.wheel, time);
     const [flying, show] = this.parts.complete.children;

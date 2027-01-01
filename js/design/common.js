@@ -1,20 +1,21 @@
-// 映像に描く3つのデザインで共通に使う部品：書体、文字、時間の表記、勉強と休憩の区切り
+// 映像に描く4つのデザインで共通に使う部品：書体、文字、時間の表記、勉強と休憩の区切り
 
 const SANS = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
 
-// 数字だけを入れた小さな書体（デザインごとに1つ）
+// 数字だけを入れた小さな書体（デザインごとに1つ）：[ファイル名, 太さ]
 const FONT_FILES = {
-  'TL Archivo': 'archivo-condensed',
-  'TL Familjen': 'familjen-grotesk',
-  'TL Barlow': 'barlow-semi-condensed',
+  'TL Archivo': ['archivo-condensed', ['500', '600']],
+  'TL Familjen': ['familjen-grotesk', ['500', '600']],
+  'TL Barlow': ['barlow-semi-condensed', ['500', '600']],
+  'TL Geist': ['geist', ['400']],
 };
 let fontsReady = null;
 
 // 書体を読み込む。読み込めなかったときは端末の書体で描く
 export function loadDesignFonts() {
   fontsReady ??= Promise.allSettled(
-    Object.entries(FONT_FILES).flatMap(([family, file]) =>
-      ['500', '600'].map(async (weight) => {
+    Object.entries(FONT_FILES).flatMap(([family, [file, weights]]) =>
+      weights.map(async (weight) => {
         const url = new URL(`../../vendor/fonts/${file}-${weight}.woff2`, import.meta.url);
         const face = new FontFace(family, `url("${url.href}")`, { weight });
         document.fonts.add(await face.load());
@@ -74,10 +75,10 @@ function digitSlot(ctx, size, style) {
 }
 
 // 時間を [数字, 単位] の並びにして、数字を大きく、単位を小さく描く。
-// fixed：数字の幅をそろえる（タイマー用）。戻り値は全体の幅
-export function drawDuration(ctx, parts, x, y, size, { unit = 0.34, unitWeight = 600, fixed = false, draw = true, ...style } = {}) {
+// fixed：数字の幅をそろえる（タイマー用）。tracking：そのときの字間（文字の大きさに対する比）。戻り値は全体の幅
+export function drawDuration(ctx, parts, x, y, size, { unit = 0.34, unitWeight = 600, fixed = false, tracking = 0, draw = true, ...style } = {}) {
   const unitSize = size * unit;
-  const slot = fixed ? digitSlot(ctx, size, style) : 0;
+  const slot = fixed ? digitSlot(ctx, size, style) + size * tracking : 0;
   let cursor = x;
   parts.forEach(([number, label], i) => {
     if (i) cursor += size * 0.15;

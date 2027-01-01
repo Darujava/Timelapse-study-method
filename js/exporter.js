@@ -1,7 +1,7 @@
 // 保存したコマを H.264 の MP4 に書き出す（WebCodecs + mp4-muxer）。
 // すべてブラウザの中で処理し、映像はどこにも送らない。
 import { Muxer, ArrayBufferTarget } from '../vendor/mp4-muxer.mjs';
-import { createOverlay, INTRO_SECONDS, OUTRO_SECONDS } from './overlay.js';
+import { createOverlay, videoSize, INTRO_SECONDS, OUTRO_SECONDS } from './overlay.js';
 import { activeElapsed } from './recorder.js';
 
 // H.264 のプロファイル候補（上から順に試す）
@@ -121,6 +121,7 @@ export function stripCountFor(design, width, height) {
 // options: { design, deflicker, clock: { enabled, position }, intro: { enabled, title }, outro: { enabled } }
 export async function exportMp4({ store, session, outputSeconds, options = {}, canvas, onProgress, signal }) {
   const { width, height, fps } = session;
+  const video = videoSize(options.design, session);
   const frames = selectFrames(session.frames, Math.round(outputSeconds * fps));
   if (frames.length === 0) throw new Error('書き出すコマがありません');
   const gains = options.deflicker ? deflickerGains(frames) : frames.map(() => 1);
@@ -129,10 +130,10 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
   const total = introCount + frames.length + outroCount;
 
   if (document.fonts?.ready) await document.fonts.ready;
-  const config = await pickConfig(width, height, fps);
+  const config = await pickConfig(video.width, video.height, fps);
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
-    video: { codec: 'avc', width, height, frameRate: fps },
+    video: { codec: 'avc', width: video.width, height: video.height, frameRate: fps },
     fastStart: 'in-memory',
   });
 
@@ -145,8 +146,8 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
   });
   encoder.configure(config);
 
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = video.width;
+  canvas.height = video.height;
   const ctx = canvas.getContext('2d');
   const frameDuration = 1e6 / fps;
   let index = 0;
@@ -165,7 +166,11 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
 
   try {
     const pictures = await loadPictures(store, frames, gains, { width, height, stripCount: outroCount ? stripCountFor(options.design, width, height) : 0 });
-    const overlay = await createOverlay({ design: options.design, session, title: options.intro?.title, width, height, pictures });
+    const overlay = await createOverlay({ design: options.design, session, title: options.intro?.title, ...video, pictures, clock: options.clock?.enabled });
+    // デザインが映像を配置するときは、明るさを補正したコマをいったん別の canvas に描く
+    const source = overlay.drawFrame ? document.createElement('canvas') : canvas;
+    if (source !== canvas) Object.assign(source, { width, height });
+    const sourceCtx = source.getContext('2d');
     for (let i = 0; i < introCount; i++) {
       overlay.drawIntro(ctx, i / fps);
       await emit();
@@ -176,10 +181,12 @@ export async function exportMp4({ store, session, outputSeconds, options = {}, c
       // コマが欠けていたら直前の絵をそのまま使う
       if (blob) {
         const image = await createImageBitmap(blob);
-        drawWithGain(ctx, image, width, height, gains[i]);
+        drawWithGain(sourceCtx, image, width, height, gains[i]);
         image.close();
       }
-      if (options.clock?.enabled) {
+      if (overlay.drawFrame) {
+        overlay.drawFrame(ctx, source, frames[i].t, activeElapsed(session, frames[i].t));
+      } else if (options.clock?.enabled) {
         const appear = introCount ? (i + 1) / CLOCK_FADE_FRAMES : 1;
         const leave = outroCount ? (frames.length - i) / CLOCK_FADE_FRAMES : 1;
         const alpha = Math.min(1, appear, leave);

@@ -3,6 +3,7 @@ import { Archipelago } from './archipelago.js';
 import { FocusTimer, recordingElsewhere } from './focus.js';
 import { Catalog } from './catalog.js';
 import { Atlas, PLACES, REGIONS } from './atlas.js';
+import { shareTouches } from './touch-layer.js';
 import { WorldPreview, thumbUrl } from './preview.js';
 import { timeFromClock } from './environment.js';
 import { WorldProgress, isComplete, STORAGE_KEY } from '../world/progress.js';
@@ -82,6 +83,7 @@ const confirm = createConfirm($('confirm-dialog'));
 const progress = new WorldProgress();
 const archipelago = new Archipelago(el.canvas, { onSelect: openIsland, reducedMotion: () => reducedMotion.matches });
 const labels = new Map(); // id → button
+shareTouches(el.canvas, el.labels);
 // 動作確認用：?debug で、コンソールから描画の情報を見られるようにする
 if (new URLSearchParams(location.search).has('debug')) window.__archipelago = archipelago;
 let sheetMode = null; // { type: 'island', id } | { type: 'list' } | { type: 'catalog' } | { type: 'world', id }

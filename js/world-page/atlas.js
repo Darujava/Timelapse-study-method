@@ -5,6 +5,7 @@ import { THREE } from '../world/kit.js';
 import { PLACES, REGIONS } from '../world/places.js';
 import { escapeHtml } from '../ui.js';
 import { GlobeTiles } from './globe-tiles.js';
+import { shareTouches } from './touch-layer.js';
 
 const MERGE = 40; // これより近いピンは、1つにまとめる（px）
 const image = (name) => new URL(`../../icons/atlas/${name}${new URL(import.meta.url).search}`, import.meta.url).href;
@@ -114,6 +115,7 @@ export class Atlas {
     Object.assign(this.controls, { enablePan: false, enableDamping: !this.reducedMotion(), dampingFactor: 0.08, minDistance: 1.7, maxDistance: 9, minPolarAngle: 0.25, maxPolarAngle: Math.PI - 0.25 });
     this.controls.addEventListener('start', () => (this.flight = null));
     this.controls.addEventListener('change', () => this.wake());
+    shareTouches(this.canvas, this.pinBox);
     new ResizeObserver(() => this.resize()).observe(this.canvas);
   }
 
@@ -187,8 +189,8 @@ export class Atlas {
       if (t >= 1) this.flight = null;
       this.wake();
     }
-    // 近づくほど、指の動きに合わせてゆっくり回す
-    this.controls.rotateSpeed = Math.min(0.8, (this.camera.position.length() - 1) * 0.2);
+    // 指の下の地面が、指と同じだけ動く速さ（画面の高さぶんの指の動き ＝ 画面の高さに写る地面の長さ）
+    this.controls.rotateSpeed = ((this.camera.position.length() - 1) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / Math.PI;
     this.controls.update(); // なめらかに止まる間は change が出て、次のコマも描く
     this.camera.updateMatrixWorld();
     // 太陽は、いつも見ている側の左上にある

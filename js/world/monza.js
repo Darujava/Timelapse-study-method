@@ -45,7 +45,7 @@ const SEATS_A = [
   [0.974, -0.3, 0.6, 11, { seat: '#4fa36a', roof: false }],
 ];
 const SEATS_B = [
-  [0.145, -0.42, 0.8, 10, { seat: '#3f6fa8', roof: false }],
+  [0.128, -0.45, 0.7, 9, { seat: '#3f6fa8', roof: false }],
   [0.355, -0.45, 0.65, 8, { seat: '#c23a30', roof: false }],
   [0.425, -0.5, 0.7, 9, { seat: '#4fa36a', roof: false }],
   [0.48, -0.5, 0.6, 8, { seat: '#c23a30', roof: false }],
@@ -106,11 +106,11 @@ export default class Monza extends CircuitWorld {
     const { half, land, away, oval } = t;
     const onStand = onPlots(standPlots(t, [...SEATS_A, ...SEATS_B]));
     const paddock = (x, z) => { const p = t.at(0.012, 0.75); const a = p.turn; const [u, v] = [(x - p.x) * Math.sin(a) + (z - p.z) * Math.cos(a), (x - p.x) * Math.cos(a) - (z - p.z) * Math.sin(a)]; return Math.abs(u) < 1.05 && Math.abs(v) < 0.62; };
-    const open = (gap) => (x, z) => away(x, z) > half + gap && oval.gap(x, z) > 0.2 && !inPlot(x, z) && !onStand(x, z) && !paddock(x, z) && FARMS.every(([a, b]) => Math.hypot(x - a, z - b) > 0.28);
+    const open = (gap) => (x, z) => away(x, z) > half + gap && oval.gap(x, z) > 0.25 && !inPlot(x, z) && !onStand(x, z) && !paddock(x, z) && FARMS.every(([a, b]) => Math.hypot(x - a, z - b) > 0.28);
     const posts = SCREENS.map(([u, side]) => t.at(u, side));
     const ok = (x, z) => open(0.2)(x, z) && posts.every((p) => Math.hypot(x - p.x, z - p.z) > 0.36);
     // 森は重なり合うように、場所を変えて2回に分けて植える
-    const wood = [151, 157].flatMap((seed) => scatter(230, { seed, radius: 5.5, size: [0.13, 0.2], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => ok(x, z) && woodiness(x, z) > 0.75 }));
+    const wood = [151, 157].flatMap((seed) => scatter(170, { seed, radius: 5.5, size: [0.145, 0.215], y: (x, z) => land(x, z) - 0.02, ok: (x, z) => ok(x, z) && woodiness(x, z) > 0.75 }));
     const ring = [0.02, 0.06, 0.11, 0.18, 0.24, 0.3, 0.38, 0.45, 0.53, 0.64, 0.72, 0.79, 0.86, 0.92, 0.97];
     const tone = ['#2f8a4c', '#f4f2ea', '#c8302c'];
     super(scene, getWorld('monza').stages, {
@@ -121,7 +121,7 @@ export default class Monza extends CircuitWorld {
       road: surfaceOf(t),
       gravel: gravelOf(t, { wide: 0.32, skip: [[0.1, 0.19], [0.58, 0.63]] }),
       kerbs: kerbsOf(t, { colors: ['#c8322c', '#f1efe9'] }),
-      woods: trees(wood.filter((_, i) => i % 2), { seed: 6, colors: ['#4c6d30', '#5b7a38', '#42602b', '#688540'] }),
+      woods: trees(wood.filter((_, i) => i % 2), { seed: 6, light: true, colors: ['#4c6d30', '#5b7a38', '#42602b', '#688540'] }),
       start: group(0, 0, 0, grid(t), gantry(t)),
       pits: pits(t, { side: 1, from: -0.042, to: 0.064, build: [-0.016, 0.038], floors: 2, wall: '#e4e6e4' }),
       stands: stands(t, SEATS_A),
@@ -130,18 +130,20 @@ export default class Monza extends CircuitWorld {
       podium: podium(),
       lots: group(0, 0, 0, fields(t, LOTS), parked(t, LOTS.slice(0, 1), 17)),
       golf: golf(),
-      forest: trees(wood.filter((_, i) => !(i % 2)), { seed: 9, colors: ['#557536', '#476829', '#64823e', '#3f5c2a'] }),
+      forest: trees(wood.filter((_, i) => !(i % 2)), { seed: 9, light: true, colors: ['#557536', '#476829', '#64823e', '#3f5c2a'] }),
       outskirts: outskirts((x, z) => onStand(x, z)),
       boards: boards(t, [[0.004, 0.06, -0.15], [0.165, 0.2, -0.19], [0.3, 0.335, -0.19], [0.52, 0.56, -0.18], [0.73, 0.8, 0.18], [0.82, 0.85, -0.18]]),
       lawn: grass(roundOutline(SEED), { seed: SEED, count: 1100, height: 0.065, heightAt: land, colors: ['#7f9648', '#6a853c', '#94a058'], avoid: (x, z) => Math.hypot(x, z) > 5.35 || away(x, z) < half + 0.2 || inPlot(x, z) || oval.gap(x, z) < 0.15 || coverAt(x, z) === 'T' }),
       screens: bigScreens(t, SCREENS),
       cars: race(t, { lap: 26 }),
-      fans: onlookers(t, [[0.23, -0.34, 26, 0.9], [0.32, -0.34, 24, 0.9], [0.45, -0.42, 22, 0.8], [0.54, -0.32, 22, 0.8], [0.76, 0.34, 24, 1.1], [0.83, -0.34, 20, 0.8]]),
+      fans: onlookers(t, [[0.23, -0.34, 14, 0.9], [0.32, -0.34, 12, 0.9], [0.54, -0.32, 12, 0.8], [0.76, 0.34, 14, 1.1]]),
       classics: classics(oval),
       flags: flags([...Array.from({ length: 12 }, (_, i) => { const p = t.at(-0.03 + i * 0.0075, -1.0); return [p.x, land(p.x, p.z), p.z, tone[i % 3]]; }), ...Array.from({ length: 9 }, (_, i) => { const p = t.at(0.885 + i * 0.004, -0.34); return [p.x, land(p.x, p.z), p.z, tone[i % 3]]; }).filter(([x, , z]) => oval.gap(x, z) > 0.14)]),
       lamps: lampposts(ring.map((u, i) => { const p = t.at(u, (i % 2 ? 1 : -1) * 0.22); return [p.x, land(p.x, p.z), p.z, 0.3]; }).filter(([x, , z]) => oval.gap(x, z) > 0.14), lamp, { size: 0.8 }),
       complete: group(0, 0, 0, birds(8, [0.5, 2.6, -0.5], { color: '#4a4c50', size: 0.4 }), fireworks([[-3.2, 3, 0.3, '#7fd08a'], [-2.5, 3.5, -0.9, '#f4f2ea'], [-1.9, 3.1, -2.0, '#ff7a6a']])),
     });
+    // 小さなものは影を落とさない（影の描き直しを軽くする）
+    for (const key of ['road', 'oval', 'gravel', 'kerbs', 'barriers', 'golf', 'lots', 'boards', 'lawn', 'fans', 'flags']) this.parts[key].traverse((o) => { o.castShadow = false; });
   }
 
   tick(minutes, time, moving) {

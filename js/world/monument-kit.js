@@ -70,18 +70,29 @@ export function merlons(paths, { w = 0.1, h = 0.12, d = 0.05, step = 0.17, mater
 export const ring = (w, d, y, x = 0, z = 0) => [[x - w / 2, y, z - d / 2], [x + w / 2, y, z - d / 2], [x + w / 2, y, z + d / 2], [x - w / 2, y, z + d / 2], [x - w / 2, y, z - d / 2]];
 
 // 丸い葉の木をまとめて植える。spots：[x, y, z, 大きさ]
-export function trees(spots, { colors = ['#5c7a38', '#4d6b30', '#6d8640', '#476434'], seed = 3, trunk = '#6b4a36' } = {}) {
+export function trees(spots, { colors = ['#5c7a38', '#4d6b30', '#6d8640', '#476434'], seed = 3, trunk = '#6b4a36', light = false } = {}) {
   const r = rng(seed);
   const trunks = [];
   const crowns = [];
+  const tops = [];
   for (const [x, y, z, s] of spots) {
     const color = colors[Math.floor(r() * colors.length)];
     trunks.push({ position: [x, y + s * 0.55, z], scale: [s, s * 1.4, s] });
+    // 森のように数が多いときは、かたまりを2つに減らし、影は大きい方だけが落とす
+    if (light) {
+      crowns.push({ position: [x, y + s * 1.45, z], scale: [s * 1.05, s * 0.95, s * 1.05], rotation: [0, r() * 6, 0], color });
+      tops.push({ position: [x + (r() - 0.5) * s * 0.9, y + s * 1.95, z + (r() - 0.5) * s * 0.9], scale: s * 0.7, rotation: [r(), r() * 6, 0], color });
+      continue;
+    }
     crowns.push({ position: [x, y + s * 1.55, z], scale: [s * 0.95, s, s * 0.95], rotation: [0, r() * 6, 0], color });
     crowns.push({ position: [x + (r() - 0.5) * s, y + s * 1.25, z + (r() - 0.5) * s], scale: s * 0.7, rotation: [r(), r() * 6, 0], color });
     crowns.push({ position: [x + (r() - 0.5) * s * 0.9, y + s * 2.05, z + (r() - 0.5) * s * 0.9], scale: s * 0.6, rotation: [r(), r() * 6, 0], color });
   }
-  return group(0, 0, 0, instanced(new THREE.CylinderGeometry(0.07, 0.11, 1, 6), mat(trunk), trunks), instanced(clumpGeometry('tree', 60), leafMat('tree'), crowns));
+  const stems = instanced(new THREE.CylinderGeometry(0.07, 0.11, 1, 6), mat(trunk), trunks);
+  if (!light) return group(0, 0, 0, stems, instanced(clumpGeometry('tree', 60), leafMat('tree'), crowns));
+  const upper = instanced(clumpGeometry('tree', 24), leafMat('tree'), tops);
+  for (const im of [stems, upper]) im.castShadow = false;
+  return group(0, 0, 0, stems, instanced(clumpGeometry('tree', 40), leafMat('tree'), crowns), upper);
 }
 
 // 細長い糸杉

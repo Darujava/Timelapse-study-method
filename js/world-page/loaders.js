@@ -44,6 +44,7 @@ export const LOADERS = {
   monaco: () => import('../world/monaco.js'),
   silverstone: () => import('../world/silverstone.js'),
   spa: () => import('../world/spa.js'),
+  monza: () => import('../world/monza.js'),
   angkor: () => import('../world/angkor.js'),
   tajmahal: () => import('../world/tajmahal.js'),
   eiffel: () => import('../world/eiffel.js'),

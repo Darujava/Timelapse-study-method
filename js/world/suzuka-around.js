@@ -1,8 +1,9 @@
 // 鈴鹿サーキットのまわり：林・畑・町の広がりは、衛星写真から作られた土地の地図（ESA WorldCover）のとおりに置く
 import { THREE, group, instanced, mat, rng } from './kit.js';
 import { unit } from './scenery-kit.js';
-import { pack, raw, windows } from './europe-kit.js';
+import { pack, raw } from './europe-kit.js';
 import { fields, onPlots, parked, works } from './circuit-base.js';
+import { houses } from './circuit-town.js';
 import { COVER } from './land-cover.js';
 
 const { at: coverAt, woodiness } = COVER.suzuka;
@@ -84,22 +85,6 @@ export function town(track, { taken }, busy, pane) {
     panels.push({ position: [x, land(x, z) + 0.05, z], rotation: [0.38, st, 0], scale: [0.116, 0.006, 0.066] });
   }
   g.add(instanced(unit, mat('#27466f', { roughness: 0.25, metalness: 0.3 }), panels));
-  // 家。地図で建物の所に、向きをそろえて並べる
-  const [walls, roofs, holes] = [[], [], []];
-  const homes = [];
-  for (let i = 0; i < 9000 && homes.length < 190; i++) {
-    const [x, z] = [(r() - 0.5) * 11, (r() - 0.5) * 11];
-    if (coverAt(x, z) !== 'b' || Math.hypot(x, z) > 5.4 || track.away(x, z) < 0.62 || roadGap(x, z) < 0.2 || taken(x, z) || busy(x, z) || homes.some(([a, b]) => Math.hypot(x - a, z - b) < 0.235)) continue;
-    homes.push([x, z]);
-    const [w, d, h, t] = [0.13 + r() * 0.05, 0.1 + r() * 0.03, r() > 0.3 ? 0.11 : 0.07, (x < 0 ? 0.35 : -0.25) + (r() > 0.5 ? Math.PI / 2 : 0)];
-    const y = land(x, z) - 0.03;
-    walls.push({ position: [x, y + (h + 0.03) / 2, z], rotation: [0, t, 0], scale: [w, h + 0.03, d], color: ['#e9e3d6', '#d8cfbd', '#f1eee6', '#c9bda8', '#dcdcd8'][Math.floor(r() * 5)] });
-    roofs.push({ position: [x, y + h + 0.03, z], rotation: [0, t, 0], scale: [w * 1.16, 0.05, d * 1.25], color: ['#4d535a', '#5d646b', '#6b5448', '#3f4a55', '#7a5a48'][Math.floor(r() * 5)] });
-    for (const s of [-1, 1]) for (const e of [-0.27, 0.27]) for (let f = 0; f < (h > 0.1 ? 2 : 1); f++) holes.push([x + e * w * Math.cos(t) + ((s * d) / 2 + 0.002 * s) * Math.sin(t), y + 0.045 + f * 0.05, z - e * w * Math.sin(t) + ((s * d) / 2 + 0.002 * s) * Math.cos(t), t + (s < 0 ? Math.PI : 0), 0.032, 0.026]);
-  }
-  // 寄せ棟の屋根（底辺 1×1、高さ 1）
-  const [A, B, C, D, P, Q] = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.25, 1, 0], [0.25, 1, 0]];
-  const hipped = raw([A, B, Q, A, Q, P, C, D, P, C, P, Q, B, C, Q, D, A, P].flat(), mat('#fffbfb')).geometry;
-  g.add(instanced(unit, mat('#fffdfb'), walls), instanced(hipped, mat('#fffafa', { surface: 'stone' }), roofs), windows(holes, { pane, kind: 'square', deep: 0.008 }));
+  g.add(houses(track, (x, z) => coverAt(x, z) === 'b' && roadGap(x, z) > 0.2 && !taken(x, z) && !busy(x, z), { pane, seed: 83, count: 190 }));
   return pack(g);
 }

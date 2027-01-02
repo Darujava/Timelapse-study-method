@@ -15,6 +15,19 @@ export const CROSS = 0.2805; // 今のコースをまたぐ所
 export function ovalLine(track) {
   const pts = CIRCUITS.monza.oval.map(([x, z]) => track.map(x, z)).map(([x, z]) => new THREE.Vector3(x, 0, z));
   const fine = new THREE.CatmullRomCurve3(pts, false, 'centripetal').getSpacedPoints(N);
+  // 幅を実物より広くしているので、そのままだと今のコースと重なる。最初のシケインの横は内側へ、パラボリカの先は外側へ少しよける
+  const near = (x, z, from, to) => {
+    let best = { d: 9 };
+    for (let u = from; u < to; u += 0.0005) { const c = track.at(u); const d = Math.hypot(c.x - x, c.z - z); if (d < best.d) best = { d, c, s: (z - c.z) * Math.sin(c.turn) - (x - c.x) * Math.cos(c.turn) }; }
+    return best;
+  };
+  const dodge = fine.map((p, i) => {
+    const [u, a, b] = [i / N, fine[Math.max(0, i - 1)], fine[Math.min(N, i + 1)]];
+    const k = u < 0.5 ? 0.1 * smooth(0.05, 0.105, u) * smooth(0.2, 0.135, u) : -0.05 * smooth(0.82, 0.89, u) * smooth(0.965, 0.92, u);
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    return [(-(b.z - a.z) / d) * k, ((b.x - a.x) / d) * k];
+  });
+  fine.forEach((p, i) => { p.x += dodge[i][0]; p.z += dodge[i][1]; });
   const nodes = fine.map((p, i) => {
     const [a, b] = [fine[Math.max(0, i - 1)], fine[Math.min(N, i + 1)]];
     const d = Math.hypot(b.x - a.x, b.z - a.z);
@@ -32,15 +45,24 @@ export function ovalLine(track) {
     n.bank = bank(u);
     n.y = Math.max(sum / all, under[i] - 0.015) + 0.035 + 0.25 * smooth(CROSS - 0.1, CROSS - 0.018, u) * smooth(CROSS + 0.1, CROSS + 0.018, u);
   });
-  // 合流する所は、今の路面のすぐ下へもぐりこませる
-  for (const n of nodes) { const k = Math.max(smooth(0.05, 0.0, n.u), smooth(0.94, 0.985, n.u)); if (k) n.y += (track.land(n.x, n.z) + 0.026 - n.y) * k; }
+  // 合流する所は、今のコースのふちで切りそろえ、路面の高さもそろえる。離れた所では、あいだに草地を残す
+  for (const n of nodes) {
+    [n.right, n.left] = [WIDE / 2, WIDE / 2];
+    const north = n.u < 0.18;
+    if (!north && n.u < 0.84) continue;
+    const { d, c, s } = near(n.x, n.z, north ? 0.04 : 0.86, north ? 0.18 : 0.99);
+    const room = ((north ? s : -s) < 0 ? -d : d) - track.half + 0.006 - 0.05 * (north ? smooth(0.045, 0.1, n.u) : smooth(0.95, 0.9, n.u));
+    n[north ? 'left' : 'right'] = Math.min(WIDE / 2, room);
+    const k = north ? smooth(0.085, 0.045, n.u) : smooth(0.915, 0.955, n.u);
+    if (d < 0.5) n.y += (c.y - 0.003 - n.y) * k;
+  }
   // t：内側の端が 0、外側の端が 1
   const at = (f, t, up = 0) => {
     const i = Math.max(0, Math.min(N - 1, Math.floor(f * N)));
     const k = f * N - i;
     const [a, b] = [nodes[i], nodes[i + 1]];
     const m = (p) => a[p] + (b[p] - a[p]) * k;
-    const [tx, tz, s] = [m('tx'), m('tz'), (0.5 - t) * WIDE];
+    const [tx, tz, s] = [m('tx'), m('tz'), m('right') - (m('right') + m('left')) * t];
     const slope = m('bank') * HIGH * 1.9 * t ** 0.9 / WIDE;
     return { x: m('x') - tz * s, y: m('y') + m('bank') * HIGH * t ** 1.9 + up, z: m('z') + tx * s, turn: Math.atan2(tx, tz), roll: Math.atan(slope), pitch: -Math.atan(((b.y - a.y) * N) / length) };
   };
